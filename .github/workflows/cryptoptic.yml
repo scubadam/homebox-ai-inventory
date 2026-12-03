@@ -1,0 +1,34 @@
+name: Cryptoptic CBOM Scan
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 4 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  cryptoptic:
+    name: CBOM (javascript)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run cryptoptic (javascript)
+        id: cryptoptic
+        uses: nationwide-group-oss/cryptoptic@7a9534f265c0e5f66e1cffe23387e6c1d865120e # main
+        with:
+          command: scan
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          target-language: javascript
+
+      - name: Upload CBOM SARIF artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: cryptoptic-cbom-javascript
+          path: ${{ steps.cryptoptic.outputs.results-directory }}
+          retention-days: 30
+          if-no-files-found: warn
