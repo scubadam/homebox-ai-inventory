@@ -1,7 +1,8 @@
-const CACHE_NAME = 'homebox-ai-shell-v2';
+const CACHE_NAME = 'homebox-ai-shell-v3';
 const SHELL_ASSETS = [
   '/',
-  '/manifest.json'
+  '/manifest.json',
+  '/helpers.js'
 ];
 
 self.addEventListener('install', (e) => {

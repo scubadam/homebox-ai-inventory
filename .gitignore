@@ -1,0 +1,9 @@
+# PWA test dependencies & artifacts (dev/CI only)
+tests/pwa/node_modules/
+tests/pwa/playwright-report/
+tests/pwa/test-results/
+tests/pwa/.tmp/
+
+# Build & local artifacts
+*.log
+*.tmp
