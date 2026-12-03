@@ -43,6 +43,7 @@
       <button onclick="openNewCategoryModal()" class="text-xs bg-slate-800 hover:bg-slate-700 text-sky-400 border border-slate-700 font-medium px-2.5 py-1.5 rounded-lg flex items-center space-x-1">
         <span>+ Type</span>
       </button>
+      <button onclick="openSettingsModal()" id="settingsBtn" title="Settings" aria-label="Settings" class="p-2 text-slate-400 hover:text-white rounded-lg active:bg-slate-800 transition">⚙️</button>
       <button onclick="loadBootstrapData()" class="p-2 text-slate-400 hover:text-white rounded-lg active:bg-slate-800 transition">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
       </button>
@@ -254,6 +255,23 @@
     </div>
   </main>
 
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 w-full max-w-sm space-y-4 shadow-2xl">
+      <h3 class="text-sm font-bold text-white">Settings</h3>
+      <div class="space-y-2">
+        <label for="languageSelect" class="block text-xs font-medium text-slate-400">AI output language</label>
+        <select id="languageSelect" onchange="handleLanguageSelectChanged()" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-sky-500"></select>
+        <input type="text" id="languageCustom" maxlength="40" placeholder="e.g. Swiss German" class="hidden w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-sky-500">
+        <p class="text-[10px] text-slate-500">Item names, descriptions and suggested categories are written in this language. Existing Homebox categories are never translated.</p>
+      </div>
+      <div class="flex items-center space-x-2 pt-2">
+        <button onclick="closeSettingsModal()" class="flex-1 bg-slate-800 text-slate-300 py-2 rounded-xl text-xs font-medium">Cancel</button>
+        <button onclick="saveSettings()" class="flex-1 bg-sky-600 text-white py-2 rounded-xl text-xs font-semibold">Save</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Quick Category Creation Modal -->
   <div id="newCategoryModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 w-full max-w-sm space-y-4 shadow-2xl">
@@ -283,6 +301,9 @@
     let appState = {
       mode: 'new', // 'new', 'update', or 'add'
       locations: [],
+      languages: [],
+      defaultLanguage: '',
+      language: '',
       locationTypes: [],
       itemTypes: [],
       aiProvider: 'AI',
@@ -420,6 +441,9 @@
         if (data.ai_model) {
           appState.aiModel = data.ai_model;
         }
+        appState.languages = data.languages || [];
+        appState.defaultLanguage = data.default_language || '';
+        appState.language = getSavedLanguage();
         updateProviderLabels();
 
         // Parent locations for new container
@@ -921,6 +945,9 @@
       formData.append('mode', appState.mode);
       const isolateEl = document.getElementById('isolateItemsCheckbox');
       formData.append('isolate_items', isolateEl && isolateEl.checked ? 'true' : 'false');
+      if (appState.language) {
+        formData.append('language', appState.language);
+      }
       if (appState.mode === 'update' || appState.mode === 'add') {
         formData.append('container_id', document.getElementById('existingContainerSelect').value);
       }
@@ -1256,6 +1283,69 @@
     function updateItemCount() {
       const count = document.querySelectorAll('#itemsList > div[data-status]').length;
       document.getElementById('itemCount').innerText = count;
+    }
+
+    // ---- Settings: AI output language (extensible: list comes from /api/bootstrap) ----
+    const LANGUAGE_STORAGE_KEY = 'aiLanguage';
+    const CUSTOM_LANGUAGE_VALUE = '__custom__';
+
+    function getSavedLanguage() {
+      try { return localStorage.getItem(LANGUAGE_STORAGE_KEY) || ''; } catch (e) { return ''; }
+    }
+
+    function populateLanguageSelect() {
+      const sel = document.getElementById('languageSelect');
+      if (!sel) return;
+      const saved = getSavedLanguage();
+      const langs = appState.languages || [];
+      const defLabel = appState.defaultLanguage ? ` (${escapeHtml(appState.defaultLanguage)})` : ' (model default)';
+      let html = `<option value="">Server default${defLabel}</option>`;
+      html += langs.map(l => {
+        const label = l.native_name && l.native_name !== l.name ? `${l.name} - ${l.native_name}` : l.name;
+        return `<option value="${escapeHtml(l.code)}">${escapeHtml(label)}</option>`;
+      }).join('');
+      html += `<option value="${CUSTOM_LANGUAGE_VALUE}">Other...</option>`;
+      sel.innerHTML = html;
+      const custom = document.getElementById('languageCustom');
+      if (saved && langs.some(l => l.code === saved)) {
+        sel.value = saved;
+        custom.value = '';
+      } else if (saved) {
+        sel.value = CUSTOM_LANGUAGE_VALUE;
+        custom.value = saved;
+      } else {
+        sel.value = '';
+        custom.value = '';
+      }
+      handleLanguageSelectChanged();
+    }
+
+    function handleLanguageSelectChanged() {
+      const isCustom = document.getElementById('languageSelect').value === CUSTOM_LANGUAGE_VALUE;
+      document.getElementById('languageCustom').classList.toggle('hidden', !isCustom);
+    }
+
+    function openSettingsModal() {
+      populateLanguageSelect();
+      document.getElementById('settingsModal').classList.remove('hidden');
+    }
+
+    function closeSettingsModal() {
+      document.getElementById('settingsModal').classList.add('hidden');
+    }
+
+    function saveSettings() {
+      const sel = document.getElementById('languageSelect').value;
+      let value = sel;
+      if (sel === CUSTOM_LANGUAGE_VALUE) {
+        value = document.getElementById('languageCustom').value.trim();
+      }
+      try {
+        if (value) localStorage.setItem(LANGUAGE_STORAGE_KEY, value);
+        else localStorage.removeItem(LANGUAGE_STORAGE_KEY);
+      } catch (e) { /* storage unavailable; setting applies to this session only */ }
+      appState.language = value;
+      closeSettingsModal();
     }
 
     function openNewCategoryModal() {

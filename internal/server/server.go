@@ -19,6 +19,7 @@ import (
 	"github.com/scubadam/homebox-ai-inventory/internal/config"
 	"github.com/scubadam/homebox-ai-inventory/internal/homebox"
 	"github.com/scubadam/homebox-ai-inventory/internal/imaging"
+	"github.com/scubadam/homebox-ai-inventory/internal/languages"
 	"github.com/scubadam/homebox-ai-inventory/internal/providers"
 	"github.com/scubadam/homebox-ai-inventory/web"
 )
@@ -207,11 +208,14 @@ func (s *Server) handleBootstrap(w http.ResponseWriter, r *http.Request) {
 		provName = s.provider.Name()
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"locations":      locations,
-		"location_types": typesData.Locations,
-		"item_types":     typesData.Items,
-		"ai_provider":    provName,
-		"ai_model":       s.cfg.AIModel,
+		"locations":             locations,
+		"location_types":        typesData.Locations,
+		"item_types":            typesData.Items,
+		"ai_provider":           provName,
+		"ai_model":              s.cfg.AIModel,
+		"languages":             languages.List(),
+		"default_language":      s.cfg.AILanguage,
+		"default_language_code": languages.CodeOf(s.cfg.AILanguage),
 	})
 }
 
@@ -316,6 +320,17 @@ func (s *Server) handleAnalyze(w http.ResponseWriter, r *http.Request) {
 	containerID := strings.TrimSpace(r.FormValue("container_id"))
 	isolateItems := r.FormValue("isolate_items") == "true" || r.FormValue("isolate_items") == "1"
 
+	// Output language: per-request override, falling back to the server default (AI_LANGUAGE).
+	language := s.cfg.AILanguage
+	if reqLang := strings.TrimSpace(r.FormValue("language")); reqLang != "" {
+		resolved, err := languages.Resolve(reqLang)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		language = resolved
+	}
+
 	files := r.MultipartForm.File["files"]
 	if len(files) == 0 {
 		writeError(w, http.StatusBadRequest, "No files provided")
@@ -401,6 +416,7 @@ func (s *Server) handleAnalyze(w http.ResponseWriter, r *http.Request) {
 		ExistingTypeNames: existingTypeNames,
 		ExistingItems:     existingItemsList,
 		IsolateItemPhotos: isolateItems,
+		Language:          language,
 	})
 	if err != nil {
 		writeError(w, http.StatusBadGateway, err.Error())

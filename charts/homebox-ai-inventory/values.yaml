@@ -25,6 +25,10 @@ ai:
   model: "gemini-2.5-flash"
   # Optional custom base URL (e.g., http://ollama-service.default.svc.cluster.local:11434)
   baseUrl: ""
+  # Output language for AI-generated names, descriptions and suggested categories.
+  # ISO 639-1 code (e.g. "de"), language name (e.g. "German"), or free text. Empty = model default (English).
+  # Users can override this per device from the PWA settings (gear icon).
+  language: ""
   # Request timeout in seconds
   timeoutSeconds: 60
 
