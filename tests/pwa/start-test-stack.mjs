@@ -100,6 +100,41 @@ const hbServer = http.createServer(async (req, res) => {
     state = makeInitialState();
     return sendJSON(res, 200, { ok: true });
   }
+  if (url.pathname === '/__test/seed-many-locations' && req.method === 'POST') {
+    const children = [];
+    for (let i = 1; i <= 700; i++) {
+      const hex = i.toString(16).padStart(12, '0');
+      children.push({
+        id: `aaaaaaaa-aaaa-4aaa-8aaa-${hex}`,
+        name: `Bin ${String(i).padStart(3, '0')}`,
+        type: 'location',
+        children: [],
+      });
+    }
+    // Add an ambiguous duplicate name in another room
+    state.tree = [
+      {
+        id: 'bbbbbbbb-bbbb-4bbb-8bbb-000000000001',
+        name: 'Warehouse',
+        type: 'location',
+        children,
+      },
+      {
+        id: 'bbbbbbbb-bbbb-4bbb-8bbb-000000000002',
+        name: 'Attic',
+        type: 'location',
+        children: [
+          {
+            id: 'bbbbbbbb-bbbb-4bbb-8bbb-000000000003',
+            name: 'Bin 042',
+            type: 'location',
+            children: [],
+          },
+        ],
+      },
+    ];
+    return sendJSON(res, 200, { ok: true, count: 703 });
+  }
   if (url.pathname === '/api/v1/entity-types' && req.method === 'GET') {
     return sendJSON(res, 200, state.entityTypes);
   }

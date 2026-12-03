@@ -39,7 +39,9 @@ test('bootstraps cleanly with zero console/page errors and switches modes', asyn
   });
 
   await page.goto('/');
-  await expect(page.locator('#parentLocation option')).toHaveCount(5); // empty + 4 locations
+  // Parent location searchable combobox loads all 4 locations when opened
+  await page.click('#parentLocationSearch');
+  await expect(page.locator('#parentLocationDropdown button[data-loc-id]')).toHaveCount(5); // empty + 4 locations
   await expect(page.locator('#containerType option')).toHaveCount(2);
 
   // Switch to Re-Inventory mode
@@ -47,8 +49,10 @@ test('bootstraps cleanly with zero console/page errors and switches modes', asyn
   await expect(page.locator('#updateContainerFields')).toBeVisible();
   await expect(page.locator('#newContainerFields')).toBeHidden();
 
-  // Select Box 4 and verify existing items preview loads
-  await page.selectOption('#existingContainerSelect', '33333333-3333-4333-8333-333333333333');
+  // Search and select Box 4 via the combobox, then verify existing items preview loads
+  await page.fill('#existingContainerSearch', 'garage box 4');
+  await page.click('#existingContainerDropdown button[data-loc-id="33333333-3333-4333-8333-333333333333"]');
+  await expect(page.locator('#existingContainerSelect')).toHaveValue('33333333-3333-4333-8333-333333333333');
   await expect(page.locator('#existingItemsPreview')).toContainText('1');
 
   // Switch to Add Items mode
@@ -56,6 +60,92 @@ test('bootstraps cleanly with zero console/page errors and switches modes', asyn
   await expect(page.locator('#updateContainerFields')).toBeVisible();
 
   expect(errors).toEqual([]);
+});
+
+test('700-location searchable combobox filters smoothly, caps DOM rows, and supports keyboard nav', async ({
+  page,
+  request,
+}) => {
+  const seedRes = await request.post(`${MOCK_HB_URL}/__test/seed-many-locations`);
+  expect(seedRes.ok()).toBeTruthy();
+
+  await page.goto('/');
+  await page.click('#parentLocationSearch');
+
+  // Renders at most 50 matches + the "Showing 50 of N" footer
+  await expect(page.locator('#parentLocationDropdown button[data-idx]')).toHaveCount(50);
+  await expect(page.locator('#parentLocationDropdown')).toContainText('Showing 50 of 703 locations');
+
+  // Tokenized search narrows 703 locations to 1 exact match
+  await page.fill('#parentLocationSearch', 'warehouse bin 512');
+  await expect(page.locator('#parentLocationDropdown button[data-idx]')).toHaveCount(1);
+
+  // Keyboard ArrowDown + Enter selects the highlighted location
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#parentLocation')).toHaveValue('aaaaaaaa-aaaa-4aaa-8aaa-000000000200');
+  await expect(page.locator('#parentLocationSearch')).toHaveValue('Warehouse / Bin 512');
+
+  // Clear button resets selection
+  await page.click('#parentLocationClear');
+  await expect(page.locator('#parentLocation')).toHaveValue('');
+  await expect(page.locator('#parentLocationSearch')).toHaveValue('');
+});
+
+test('QR and barcode lookup auto-selects UUID, Asset ID, and exact matches, and handles ambiguity', async ({
+  page,
+  request,
+}) => {
+  await page.goto('/');
+  await page.click('#modeUpdateBtn');
+
+  // 1. Homebox /location/<uuid> QR URL (simulated via keyboard/HID barcode scanner Enter)
+  await page.fill(
+    '#existingContainerSearch',
+    'https://homebox.homelab/location/44444444-4444-4444-8444-444444444444'
+  );
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#existingContainerSelect')).toHaveValue('44444444-4444-4444-8444-444444444444');
+  await expect(page.locator('#existingContainerStatus')).toContainText('Selected: Office');
+
+  // 2. Homebox /a/<assetId> QR URL resolved via GET /api/locations/lookup
+  await page.fill('#existingContainerSearch', 'https://homebox.homelab/a/000-004');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#existingContainerSelect')).toHaveValue('33333333-3333-4333-8333-333333333333');
+  await expect(page.locator('#existingContainerStatus')).toContainText('Selected via Asset ID: Garage / Shelf A / Box 4');
+  await expect(page.locator('#existingItemsPreview')).toContainText('1');
+
+  // 3. Raw asset ID barcode (000-004) on parent location picker
+  await page.click('#modeNewBtn');
+  await page.fill('#parentLocationSearch', '000-004');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#parentLocation')).toHaveValue('33333333-3333-4333-8333-333333333333');
+
+  // 4. Ambiguous scan (two "Bin 042" containers) prefills search and opens dropdown instead of guessing
+  await request.post(`${MOCK_HB_URL}/__test/seed-many-locations`);
+  await page.reload();
+  await page.fill('#parentLocationSearch', 'Bin 042');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#parentLocation')).toHaveValue('');
+  await expect(page.locator('#parentLocationDropdown')).toBeVisible();
+  await expect(page.locator('#parentLocationDropdown button[data-idx]')).toHaveCount(2);
+  await expect(page.locator('#parentLocationStatus')).toContainText('2 locations match');
+
+  // 5. Camera scanner modal opens and closes cleanly (mocking Html5Qrcode to simulate a real scan callback)
+  await page.evaluate(() => {
+    window.Html5Qrcode = class MockHtml5Qrcode {
+      async start(_cam, _cfg, onSuccess) {
+        this.isScanning = true;
+        setTimeout(() => onSuccess('https://homebox.homelab/location/bbbbbbbb-bbbb-4bbb-8bbb-000000000003'), 50);
+      }
+      async stop() { this.isScanning = false; }
+      async clear() {}
+    };
+  });
+  await page.click('button[aria-label="Scan parent location QR or barcode"]');
+  await expect(page.locator('#locationScannerModal')).toBeHidden();
+  await expect(page.locator('#parentLocation')).toHaveValue('bbbbbbbb-bbbb-4bbb-8bbb-000000000003');
+  await expect(page.locator('#parentLocationSearch')).toHaveValue('Attic / Bin 042');
 });
 
 test('Settings modal saves AI language to localStorage and persists across reload', async ({ page }) => {

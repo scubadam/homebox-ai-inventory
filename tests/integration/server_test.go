@@ -11,6 +11,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"sync"
 	"testing"
 	"time"
 
@@ -48,6 +49,12 @@ func (d *deterministicVisionProvider) Analyze(_ context.Context, req providers.A
 	}, nil
 }
 
+var (
+	sharedLiveUserOnce     sync.Once
+	sharedLiveUserEmail    string
+	sharedLiveUserPassword = "E2ePassword123!"
+)
+
 func setupLiveServerForTest(t *testing.T, provider providers.VisionProvider) (*homebox.Client, *httptest.Server, int64) {
 	t.Helper()
 	baseURL := getTestHomeboxURL()
@@ -65,23 +72,27 @@ func setupLiveServerForTest(t *testing.T, provider providers.VisionProvider) (*h
 	}
 
 	uniqueID := time.Now().UnixNano()
-	testEmail := fmt.Sprintf("e2e-%d@example.com", uniqueID)
-	testPassword := "E2ePassword123!"
-
-	regPayload := map[string]string{
-		"email":    testEmail,
-		"name":     "E2E Test Runner",
-		"password": testPassword,
-	}
-	regBody, _ := json.Marshal(regPayload)
-	_, _ = client.Post(baseURL+"/api/v1/users/register", "application/json", bytes.NewReader(regBody))
+	// Register a single shared user per integration run so we never trip Homebox's
+	// built-in /api/v1/users/register rate limit (5 req/min).
+	sharedLiveUserOnce.Do(func() {
+		sharedLiveUserEmail = fmt.Sprintf("e2e-%d@example.com", uniqueID)
+		regPayload := map[string]string{
+			"email":    sharedLiveUserEmail,
+			"name":     "E2E Test Runner",
+			"password": sharedLiveUserPassword,
+		}
+		regBody, _ := json.Marshal(regPayload)
+		if r, regErr := client.Post(baseURL+"/api/v1/users/register", "application/json", bytes.NewReader(regBody)); regErr == nil && r != nil {
+			r.Body.Close()
+		}
+	})
 
 	cfg := &config.Config{
 		Port:                "8000",
 		HomeboxURL:          baseURL,
 		HomeboxPublicURL:    baseURL,
-		HomeboxUsername:     testEmail,
-		HomeboxPassword:     testPassword,
+		HomeboxUsername:     sharedLiveUserEmail,
+		HomeboxPassword:     sharedLiveUserPassword,
 		AIProvider:          provider.Name(),
 		AIModel:             "mock",
 		MaxImageDimension:   1600,

@@ -141,3 +141,50 @@ func TestHomeboxClientAutoLoginAndMultipartUpload(t *testing.T) {
 		t.Errorf("expected loginCount=1 (got %d) and uploadCalled=true (got %v)", loginCount, uploadCalled)
 	}
 }
+
+func TestLookupLocationsByAssetID(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/v1/assets/000-042", func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"items": []map[string]any{
+				{
+					"id":         "loc-42",
+					"name":       "Bin 42",
+					"assetId":    "000-042",
+					"entityType": map[string]any{"isLocation": true},
+				},
+				{
+					"id":         "item-99",
+					"name":       "Cordless Drill",
+					"assetId":    "000-042",
+					"entityType": map[string]any{"isLocation": false},
+				},
+			},
+		})
+	})
+	mux.HandleFunc("/api/v1/assets/999-999", func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNotFound)
+	})
+
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	client := NewClient(srv.URL, "", "test-api-key", "", "")
+	matches, err := client.LookupLocationsByAssetID(context.Background(), "000-042")
+	if err != nil {
+		t.Fatalf("LookupLocationsByAssetID failed: %v", err)
+	}
+	if len(matches) != 1 || matches[0].ID != "loc-42" || matches[0].AssetID != "000-042" {
+		t.Fatalf("expected only location match loc-42, got %+v", matches)
+	}
+
+	none, err := client.LookupLocationsByAssetID(context.Background(), "999-999")
+	if err != nil || len(none) != 0 {
+		t.Fatalf("expected empty slice on 404, got %+v, err=%v", none, err)
+	}
+
+	empty, err := client.LookupLocationsByAssetID(context.Background(), "   ")
+	if err != nil || len(empty) != 0 {
+		t.Fatalf("expected empty slice on blank input, got %+v, err=%v", empty, err)
+	}
+}

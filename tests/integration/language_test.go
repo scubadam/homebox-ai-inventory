@@ -6,13 +6,16 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
+	"unicode"
 
 	"github.com/scubadam/homebox-ai-inventory/internal/config"
 	"github.com/scubadam/homebox-ai-inventory/internal/homebox"
@@ -138,34 +141,128 @@ func TestLanguageAgainstLiveHomebox(t *testing.T) {
 	}
 }
 
-// TestGeminiLiveLanguage asks the real Gemini API for German output and checks
-// the response is valid and the existing category is preserved verbatim.
+// liveTestImage returns the photo at TEST_IMAGE_PATH when set (recommended: a real
+// photo of tools/items for meaningful language checks), else the synthetic sample.
+func liveTestImage(t *testing.T) []byte {
+	t.Helper()
+	if path := os.Getenv("TEST_IMAGE_PATH"); path != "" {
+		b, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatalf("cannot read TEST_IMAGE_PATH %q: %v", path, err)
+		}
+		return b
+	}
+	return createSampleInventoryImage()
+}
+
+// englishStopwords are common English function words; a response meant to be in
+// another language should (almost) never contain them.
+var englishStopwords = map[string]bool{"the": true, "with": true, "and": true, "of": true, "for": true, "is": true, "are": true, "this": true}
+
+func englishStopwordHits(s string) int {
+	hits := 0
+	for _, w := range strings.FieldsFunc(strings.ToLower(s), func(r rune) bool { return !unicode.IsLetter(r) }) {
+		if englishStopwords[w] {
+			hits++
+		}
+	}
+	return hits
+}
+
+var liveLanguageCases = []struct{ input, label string }{
+	{"de", "German (Deutsch)"},
+	{"fr", "French (Français)"},
+	{"ja", "Japanese (日本語)"},
+}
+
+// runLiveLanguageChecks analyzes the image for each language and reports how well
+// the model followed the instructions. Structural requirements are hard failures;
+// language adherence is reported and only fails if STRICT_LANGUAGE=1.
+func runLiveLanguageChecks(t *testing.T, p providers.VisionProvider, timeout time.Duration) {
+	existing := []string{"Tools", "Cables", "Electronics", "Misc"}
+	img := liveTestImage(t)
+	for _, lc := range liveLanguageCases {
+		lc := lc
+		t.Run(lc.input, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(context.Background(), timeout)
+			defer cancel()
+			start := time.Now()
+			res, err := p.Analyze(ctx, providers.AnalyzeRequest{
+				Mode:              "new",
+				Language:          lc.label,
+				Images:            []providers.ImageInput{{Filename: "s.jpg", Bytes: img, ContentType: "image/jpeg"}},
+				ExistingTypeNames: existing,
+			})
+			if err != nil {
+				t.Fatalf("analyze failed after %v: %v", time.Since(start), err)
+			}
+			t.Logf("[%s] %v container=%q items=%d", lc.input, time.Since(start).Round(time.Millisecond), res.ContainerName, len(res.Items))
+			if len(res.Items) == 0 {
+				t.Fatalf("expected at least one item")
+			}
+			englishHits, textLen := englishStopwordHits(res.ContainerName), 0
+			for _, it := range res.Items {
+				t.Logf("   item=%q | desc=%q | category=%q | fallback=%q", it.Name, it.Description, it.Category, it.FallbackExistingCategory)
+				englishHits += englishStopwordHits(it.Name) + englishStopwordHits(it.Description)
+				textLen += len(it.Name) + len(it.Description)
+				ok := false
+				for _, e := range existing {
+					if it.FallbackExistingCategory == e {
+						ok = true
+					}
+				}
+				if !ok {
+					t.Errorf("fallback_existing_category %q was altered/translated (must be one of %v)", it.FallbackExistingCategory, existing)
+				}
+				if it.Status != "" && it.Status != "new" && it.Status != "matched" {
+					t.Errorf("status %q was translated or invalid", it.Status)
+				}
+			}
+			if englishHits > 0 {
+				msg := fmt.Sprintf("[%s] output contains %d English stopword(s); model may not have followed the language instruction", lc.input, englishHits)
+				if os.Getenv("STRICT_LANGUAGE") == "1" {
+					t.Error(msg)
+				} else {
+					t.Log("WARNING: " + msg)
+				}
+			} else {
+				t.Logf("[%s] no English stopwords detected", lc.input)
+			}
+		})
+	}
+}
+
+// TestGeminiLiveLanguage verifies real Gemini output for several languages.
 func TestGeminiLiveLanguage(t *testing.T) {
 	apiKey := getGeminiAPIKey()
 	if apiKey == "" {
 		t.Skip("GEMINI_API_KEY or AI_API_KEY not set; skipping live Gemini language test")
 	}
-	p := providers.NewGeminiProvider("", "gemini-2.5-flash", apiKey, 45*time.Second)
-	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
-	defer cancel()
-	res, err := p.Analyze(ctx, providers.AnalyzeRequest{
-		Mode:              "new",
-		Language:          "German (Deutsch)",
-		Images:            []providers.ImageInput{{Filename: "s.jpg", Bytes: createSampleInventoryImage(), ContentType: "image/jpeg"}},
-		ExistingTypeNames: []string{"Tools", "Cables", "Electronics", "Misc"},
-	})
+	model := os.Getenv("GEMINI_MODEL")
+	if model == "" {
+		model = "gemini-2.5-flash"
+	}
+	runLiveLanguageChecks(t, providers.NewGeminiProvider("", model, apiKey, 60*time.Second), 60*time.Second)
+}
+
+// TestOllamaLiveLanguage verifies real local-VLM output. Models are taken from
+// TEST_OLLAMA_MODELS (comma separated; default llava-phi3:latest).
+func TestOllamaLiveLanguage(t *testing.T) {
+	baseURL := getOllamaURL()
+	client := &http.Client{Timeout: 3 * time.Second}
+	resp, err := client.Get(baseURL + "/api/tags")
 	if err != nil {
-		t.Fatalf("live analyze failed: %v", err)
+		t.Skipf("Ollama not reachable at %s, skipping: %v", baseURL, err)
 	}
-	if len(res.Items) == 0 {
-		t.Fatalf("expected items")
+	resp.Body.Close()
+	models := os.Getenv("TEST_OLLAMA_MODELS")
+	if models == "" {
+		models = "llava-phi3:latest"
 	}
-	for _, it := range res.Items {
-		t.Logf("item=%q desc=%q category=%q fallback=%q", it.Name, it.Description, it.Category, it.FallbackExistingCategory)
-		switch it.FallbackExistingCategory {
-		case "Tools", "Cables", "Electronics", "Misc":
-		default:
-			t.Errorf("fallback_existing_category must stay an existing, untranslated category, got %q", it.FallbackExistingCategory)
-		}
+	for _, m := range strings.Split(models, ",") {
+		m := strings.TrimSpace(m)
+		t.Run(m, func(t *testing.T) {
+			runLiveLanguageChecks(t, providers.NewOllamaOpenAIProvider("ollama", baseURL, m, "", 180*time.Second), 180*time.Second)
+		})
 	}
 }
