@@ -11,6 +11,7 @@ import (
 	"io/fs"
 	"log"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"sync"
@@ -59,12 +60,14 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /", s.handleIndex)
 	mux.HandleFunc("GET /manifest.json", s.handleManifest)
 	mux.HandleFunc("GET /sw.js", s.handleServiceWorker)
+	mux.HandleFunc("GET /html5-qrcode.min.js", s.handleQRCodeLib)
 
 	// Health & status routes
 	mux.HandleFunc("GET /api/health", s.handleHealth)
 
 	// Core Inventory API routes
 	mux.HandleFunc("GET /api/bootstrap", s.handleBootstrap)
+	mux.HandleFunc("GET /api/locations/lookup", s.handleLocationLookup)
 	mux.HandleFunc("POST /api/entity-types", s.handleCreateEntityType)
 	mux.HandleFunc("GET /api/attachment-proxy/{entity_id}/{attachment_id}", s.handleAttachmentProxy)
 	mux.HandleFunc("GET /api/session-crop/{session_id}/{crop_id}", s.handleSessionCrop)
@@ -178,6 +181,18 @@ func (s *Server) handleServiceWorker(w http.ResponseWriter, _ *http.Request) {
 	_, _ = w.Write(data)
 }
 
+func (s *Server) handleQRCodeLib(w http.ResponseWriter, _ *http.Request) {
+	data, err := fs.ReadFile(web.StaticFS, "static/html5-qrcode.min.js")
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "html5-qrcode.min.js not found")
+		return
+	}
+	w.Header().Set("Content-Type", "application/javascript; charset=utf-8")
+	w.Header().Set("Cache-Control", "public, max-age=86400")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(data)
+}
+
 func (s *Server) handleHealth(w http.ResponseWriter, _ *http.Request) {
 	provName := ""
 	if s.provider != nil {
@@ -217,6 +232,58 @@ func (s *Server) handleBootstrap(w http.ResponseWriter, r *http.Request) {
 		"default_language":      s.cfg.AILanguage,
 		"default_language_code": languages.CodeOf(s.cfg.AILanguage),
 	})
+}
+
+func (s *Server) handleLocationLookup(w http.ResponseWriter, r *http.Request) {
+	rawCode := strings.TrimSpace(r.URL.Query().Get("code"))
+	if rawCode == "" {
+		writeError(w, http.StatusBadRequest, "Missing code query parameter")
+		return
+	}
+	assetID := extractAssetIDFromCode(rawCode)
+	if assetID == "" {
+		writeJSON(w, http.StatusOK, map[string]any{"matches": []homebox.AssetLocationMatch{}})
+		return
+	}
+	matches, err := s.hb.LookupLocationsByAssetID(r.Context(), assetID)
+	if err != nil {
+		writeError(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"asset_id": assetID,
+		"matches":  matches,
+	})
+}
+
+// extractAssetIDFromCode extracts a Homebox asset ID from either a Homebox short URL
+// (e.g. https://homebox.example.com/a/000-042) or a raw barcode value (e.g. 000-042).
+func extractAssetIDFromCode(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return ""
+	}
+	if strings.HasPrefix(strings.ToLower(raw), "http://") || strings.HasPrefix(strings.ToLower(raw), "https://") {
+		u, err := url.Parse(raw)
+		if err != nil {
+			return ""
+		}
+		segs := strings.Split(strings.Trim(u.Path, "/"), "/")
+		for i := 0; i+1 < len(segs); i++ {
+			if strings.EqualFold(segs[i], "a") && strings.TrimSpace(segs[i+1]) != "" {
+				return strings.TrimSpace(segs[i+1])
+			}
+		}
+		return ""
+	}
+	if strings.HasPrefix(raw, "/a/") {
+		rest := strings.TrimPrefix(raw, "/a/")
+		if idx := strings.IndexAny(rest, "/?#"); idx >= 0 {
+			rest = rest[:idx]
+		}
+		return strings.TrimSpace(rest)
+	}
+	return raw
 }
 
 func (s *Server) handleCreateEntityType(w http.ResponseWriter, r *http.Request) {

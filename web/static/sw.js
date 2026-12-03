@@ -1,7 +1,8 @@
-const CACHE_NAME = 'homebox-ai-shell-v2';
+const CACHE_NAME = 'homebox-ai-shell-v3';
 const SHELL_ASSETS = [
   '/',
-  '/manifest.json'
+  '/manifest.json',
+  '/html5-qrcode.min.js'
 ];
 
 self.addEventListener('install', (e) => {

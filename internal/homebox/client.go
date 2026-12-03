@@ -9,6 +9,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/textproto"
+	"net/url"
 	"strings"
 	"sync"
 	"time"
@@ -73,6 +74,13 @@ type LocationNode struct {
 	Name        string `json:"name"`
 	DisplayName string `json:"displayName"`
 	Type        string `json:"type"`
+}
+
+// AssetLocationMatch represents a location entity matched via Homebox's asset ID lookup.
+type AssetLocationMatch struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	AssetID string `json:"assetId"`
 }
 
 type rawTreeNode struct {
@@ -280,6 +288,54 @@ func (c *Client) FetchLocationTree(ctx context.Context) ([]LocationNode, error) 
 	}
 	walk(tree, "")
 	return locs, nil
+}
+
+// LookupLocationsByAssetID queries Homebox's /api/v1/assets/{assetId} endpoint and returns
+// only matching location/container entities (filtering out non-location items).
+func (c *Client) LookupLocationsByAssetID(ctx context.Context, assetID string) ([]AssetLocationMatch, error) {
+	assetID = strings.TrimSpace(assetID)
+	if assetID == "" {
+		return []AssetLocationMatch{}, nil
+	}
+	path := "/api/v1/assets/" + url.PathEscape(assetID)
+	resp, err := c.doRequest(ctx, http.MethodGet, path, nil, "")
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusNotFound {
+		return []AssetLocationMatch{}, nil
+	}
+	if resp.StatusCode != http.StatusOK {
+		rb, _ := io.ReadAll(resp.Body)
+		return nil, fmt.Errorf("failed to look up asset %s (status %d): %s", assetID, resp.StatusCode, string(rb))
+	}
+
+	var page struct {
+		Items []struct {
+			ID         string `json:"id"`
+			Name       string `json:"name"`
+			AssetID    string `json:"assetId"`
+			EntityType struct {
+				IsLocation bool `json:"isLocation"`
+			} `json:"entityType"`
+		} `json:"items"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&page); err != nil {
+		return nil, err
+	}
+
+	matches := []AssetLocationMatch{}
+	for _, it := range page.Items {
+		if it.EntityType.IsLocation && it.ID != "" {
+			matches = append(matches, AssetLocationMatch{
+				ID:      it.ID,
+				Name:    it.Name,
+				AssetID: it.AssetID,
+			})
+		}
+	}
+	return matches, nil
 }
 
 // FetchAttachment proxies an attachment image binary and its MIME type.

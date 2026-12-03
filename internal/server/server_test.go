@@ -705,3 +705,83 @@ func TestServerBootstrapExposesLanguages(t *testing.T) {
 		t.Errorf("unexpected default language: %q / %q", data.DefaultLanguage, data.DefaultLanguageCode)
 	}
 }
+
+func TestServerLocationLookupAndQRScript(t *testing.T) {
+	hbMux := http.NewServeMux()
+	hbMux.HandleFunc("/api/v1/assets/000-007", func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"items": []map[string]any{
+				{
+					"id":         "loc-007",
+					"name":       "Shelf B",
+					"assetId":    "000-007",
+					"entityType": map[string]any{"isLocation": true},
+				},
+			},
+		})
+	})
+	hbServer := httptest.NewServer(hbMux)
+	defer hbServer.Close()
+
+	cfg := &config.Config{HomeboxURL: hbServer.URL, HomeboxAPIKey: "k"}
+	hbClient := homebox.NewClient(cfg.HomeboxURL, "", cfg.HomeboxAPIKey, "", "")
+	ts := httptest.NewServer(New(cfg, hbClient, &mockVisionProvider{}).Handler())
+	defer ts.Close()
+
+	// 1. Missing code -> 400
+	res, err := http.Get(ts.URL + "/api/locations/lookup")
+	if err != nil || res.StatusCode != http.StatusBadRequest {
+		t.Fatalf("expected 400 for missing code, got err=%v status=%v", err, res)
+	}
+	res.Body.Close()
+
+	// 2. Homebox /a/<assetId> URL -> resolved
+	res, err = http.Get(ts.URL + "/api/locations/lookup?code=https://homebox.homelab/a/000-007")
+	if err != nil || res.StatusCode != http.StatusOK {
+		t.Fatalf("lookup by URL failed: err=%v status=%v", err, res)
+	}
+	var payload struct {
+		AssetID string                       `json:"asset_id"`
+		Matches []homebox.AssetLocationMatch `json:"matches"`
+	}
+	_ = json.NewDecoder(res.Body).Decode(&payload)
+	res.Body.Close()
+	if payload.AssetID != "000-007" || len(payload.Matches) != 1 || payload.Matches[0].ID != "loc-007" {
+		t.Fatalf("unexpected URL lookup result: %+v", payload)
+	}
+
+	// 3. Raw asset ID -> resolved
+	res, err = http.Get(ts.URL + "/api/locations/lookup?code=000-007")
+	if err != nil || res.StatusCode != http.StatusOK {
+		t.Fatalf("lookup by raw asset ID failed: err=%v status=%v", err, res)
+	}
+	payload.Matches = nil
+	_ = json.NewDecoder(res.Body).Decode(&payload)
+	res.Body.Close()
+	if len(payload.Matches) != 1 || payload.Matches[0].ID != "loc-007" {
+		t.Fatalf("unexpected raw lookup result: %+v", payload)
+	}
+
+	// 4. Non-asset URL -> empty matches without calling Homebox
+	res, err = http.Get(ts.URL + "/api/locations/lookup?code=https://example.com/something/else")
+	if err != nil || res.StatusCode != http.StatusOK {
+		t.Fatalf("non-asset URL lookup failed: err=%v status=%v", err, res)
+	}
+	payload.Matches = nil
+	_ = json.NewDecoder(res.Body).Decode(&payload)
+	res.Body.Close()
+	if len(payload.Matches) != 0 {
+		t.Fatalf("expected 0 matches for unrelated URL, got %+v", payload.Matches)
+	}
+
+	// 5. Embedded html5-qrcode.min.js is served with JS content-type
+	res, err = http.Get(ts.URL + "/html5-qrcode.min.js")
+	if err != nil || res.StatusCode != http.StatusOK {
+		t.Fatalf("GET /html5-qrcode.min.js failed: err=%v status=%v", err, res)
+	}
+	ct := res.Header.Get("Content-Type")
+	res.Body.Close()
+	if !strings.Contains(ct, "javascript") {
+		t.Errorf("expected javascript content-type, got %q", ct)
+	}
+}

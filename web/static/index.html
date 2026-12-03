@@ -10,6 +10,7 @@
   <link rel="manifest" href="/manifest.json">
   <title>Homebox AI Inventory</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/html5-qrcode.min.js" defer></script>
   <script>
     tailwind.config = {
       darkMode: 'class',
@@ -74,10 +75,27 @@
       <!-- NEW CONTAINER FIELDS -->
       <div id="newContainerFields" class="space-y-3">
         <div>
-          <label class="block text-xs font-medium text-slate-400 mb-1">Parent Location</label>
-          <select id="parentLocation" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:ring-2 focus:ring-sky-500 focus:outline-none">
-            <option value="">Loading locations...</option>
-          </select>
+          <label for="parentLocationSearch" class="block text-xs font-medium text-slate-400 mb-1">Parent Location</label>
+          <input type="hidden" id="parentLocation" value="">
+          <div class="relative" id="parentLocationPicker">
+            <div class="flex items-center space-x-1.5">
+              <div class="relative flex-1">
+                <input type="text" id="parentLocationSearch" autocomplete="off" placeholder="Search or scan parent (optional)..."
+                  onfocus="openLocationDropdown('parent')"
+                  oninput="handleLocationSearchInput('parent')"
+                  onkeydown="handleLocationSearchKeydown(event, 'parent')"
+                  class="w-full bg-slate-800 border border-slate-700 rounded-xl pl-3 pr-8 py-2.5 text-sm text-white placeholder-slate-500 focus:ring-2 focus:ring-sky-500 focus:outline-none">
+                <button type="button" id="parentLocationClear" onclick="clearLocationSelection('parent')" title="Clear selection" aria-label="Clear parent location"
+                  class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white px-1 text-base leading-none">&times;</button>
+              </div>
+              <button type="button" onclick="openLocationScanner('parent')" title="Scan location QR or barcode" aria-label="Scan parent location QR or barcode"
+                class="shrink-0 bg-slate-800 hover:bg-slate-700 active:bg-slate-600 text-sky-400 border border-slate-700 rounded-xl p-2.5 transition">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7V5a2 2 0 012-2h2m10 0h2a2 2 0 012 2v2m0 10v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M7 7h3v3H7V7zm7 0h3v3h-3V7zM7 14h3v3H7v-3zm7 3h3m-3-3h1m2 0h0"/></svg>
+              </button>
+            </div>
+            <div id="parentLocationDropdown" class="hidden absolute left-0 right-0 mt-1 max-h-60 overflow-y-auto bg-slate-800 border border-slate-700 rounded-xl shadow-2xl z-40 divide-y divide-slate-700/60"></div>
+          </div>
+          <p id="parentLocationStatus" class="hidden text-[11px] mt-1"></p>
         </div>
 
         <div class="grid grid-cols-2 gap-2">
@@ -97,10 +115,27 @@
       <!-- UPDATE EXISTING CONTAINER FIELDS -->
       <div id="updateContainerFields" class="hidden space-y-3">
         <div>
-          <label id="existingContainerLabel" class="block text-xs font-medium text-slate-400 mb-1">Select Container to Update</label>
-          <select id="existingContainerSelect" onchange="handleExistingContainerChanged()" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:ring-2 focus:ring-sky-500 focus:outline-none">
-            <option value="">Loading containers...</option>
-          </select>
+          <label id="existingContainerLabel" for="existingContainerSearch" class="block text-xs font-medium text-slate-400 mb-1">Select Container to Update</label>
+          <input type="hidden" id="existingContainerSelect" value="">
+          <div class="relative" id="existingContainerPicker">
+            <div class="flex items-center space-x-1.5">
+              <div class="relative flex-1">
+                <input type="text" id="existingContainerSearch" autocomplete="off" placeholder="Search or scan location..."
+                  onfocus="openLocationDropdown('existing')"
+                  oninput="handleLocationSearchInput('existing')"
+                  onkeydown="handleLocationSearchKeydown(event, 'existing')"
+                  class="w-full bg-slate-800 border border-slate-700 rounded-xl pl-3 pr-8 py-2.5 text-sm text-white placeholder-slate-500 focus:ring-2 focus:ring-sky-500 focus:outline-none">
+                <button type="button" id="existingContainerClear" onclick="clearLocationSelection('existing')" title="Clear selection" aria-label="Clear container selection"
+                  class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white px-1 text-base leading-none">&times;</button>
+              </div>
+              <button type="button" onclick="openLocationScanner('existing')" title="Scan location QR or barcode" aria-label="Scan container QR or barcode"
+                class="shrink-0 bg-slate-800 hover:bg-slate-700 active:bg-slate-600 text-sky-400 border border-slate-700 rounded-xl p-2.5 transition">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7V5a2 2 0 012-2h2m10 0h2a2 2 0 012 2v2m0 10v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M7 7h3v3H7V7zm7 0h3v3h-3V7zM7 14h3v3H7v-3zm7 3h3m-3-3h1m2 0h0"/></svg>
+              </button>
+            </div>
+            <div id="existingContainerDropdown" class="hidden absolute left-0 right-0 mt-1 max-h-60 overflow-y-auto bg-slate-800 border border-slate-700 rounded-xl shadow-2xl z-40 divide-y divide-slate-700/60"></div>
+          </div>
+          <p id="existingContainerStatus" class="hidden text-[11px] mt-1"></p>
         </div>
         <div id="existingItemsPreview" class="text-xs bg-slate-950 p-2.5 rounded-lg border border-slate-800 text-slate-400 hidden">
           Loading current items...
@@ -254,6 +289,20 @@
       </div>
     </div>
   </main>
+
+  <!-- Location QR / Barcode Scanner Modal -->
+  <div id="locationScannerModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 w-full max-w-sm space-y-3 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-bold text-white">Scan Location QR / Barcode</h3>
+        <button type="button" onclick="closeLocationScanner()" class="text-slate-400 hover:text-white text-lg leading-none px-1">&times;</button>
+      </div>
+      <div id="locationQrReader" class="w-full rounded-xl overflow-hidden bg-slate-950 min-h-[240px]"></div>
+      <p id="locationScannerError" class="hidden text-xs text-amber-400 bg-amber-950/50 border border-amber-800/70 rounded-lg p-2.5"></p>
+      <p class="text-[11px] text-slate-400 text-center">Point at a Homebox location QR code, asset ID barcode, or location label.</p>
+      <button type="button" onclick="closeLocationScanner()" class="w-full bg-slate-800 hover:bg-slate-700 text-slate-200 py-2 rounded-xl text-xs font-medium">Cancel</button>
+    </div>
+  </div>
 
   <!-- Settings Modal -->
   <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
@@ -446,24 +495,379 @@
         appState.language = getSavedLanguage();
         updateProviderLabels();
 
-        // Parent locations for new container
-        const locSelect = document.getElementById('parentLocation');
-        locSelect.innerHTML = '<option value="">-- No Parent (Top Level) --</option>' +
-          appState.locations.map(l => `<option value="${escapeHtml(l.id)}">${escapeHtml(l.displayName)}</option>`).join('');
+        // Refresh searchable location pickers
+        refreshLocationPickers();
 
         // Container types (Box, Location)
         const typeSelect = document.getElementById('containerType');
         typeSelect.innerHTML = appState.locationTypes.map(t =>
           `<option value="${escapeHtml(t.id)}" ${t.name.toLowerCase() === 'box' ? 'selected' : ''}>${escapeHtml(t.name)}</option>`
         ).join('');
-
-        // Existing containers list for update mode
-        const exSelect = document.getElementById('existingContainerSelect');
-        exSelect.innerHTML = appState.locations.map(l =>
-          `<option value="${escapeHtml(l.id)}">${escapeHtml(l.displayName)}</option>`
-        ).join('');
       } catch (err) {
         alert('Failed to connect to Homebox API: ' + err.message);
+      }
+    }
+
+    // ---- Searchable Location Picker & QR/Barcode Scanner ----
+    const MAX_LOCATION_RESULTS = 50;
+    const locationPickerMeta = {
+      parent: {
+        hiddenId: 'parentLocation',
+        inputId: 'parentLocationSearch',
+        clearId: 'parentLocationClear',
+        dropdownId: 'parentLocationDropdown',
+        wrapperId: 'parentLocationPicker',
+        statusId: 'parentLocationStatus',
+        allowEmpty: true,
+        emptyLabel: '-- No Parent (Top Level) --'
+      },
+      existing: {
+        hiddenId: 'existingContainerSelect',
+        inputId: 'existingContainerSearch',
+        clearId: 'existingContainerClear',
+        dropdownId: 'existingContainerDropdown',
+        wrapperId: 'existingContainerPicker',
+        statusId: 'existingContainerStatus',
+        allowEmpty: false,
+        emptyLabel: ''
+      }
+    };
+    const pickerHighlight = { parent: -1, existing: -1 };
+    let activeQrScanner = null;
+    let scannerTargetPicker = null;
+    let scannerHandled = false;
+
+    function filterLocations(query) {
+      const q = (query || '').trim().toLowerCase();
+      const all = appState.locations || [];
+      if (!q) return all;
+      const tokens = q.split(/\s+/).filter(Boolean);
+      const exact = [];
+      const prefix = [];
+      const rest = [];
+      for (const loc of all) {
+        const disp = (loc.displayName || '').toLowerCase();
+        const name = (loc.name || '').toLowerCase();
+        if (!tokens.every(t => disp.includes(t) || name.includes(t))) continue;
+        if (name === q || disp === q) exact.push(loc);
+        else if (name.startsWith(q) || disp.startsWith(q)) prefix.push(loc);
+        else rest.push(loc);
+      }
+      return exact.concat(prefix, rest);
+    }
+
+    function setPickerStatus(which, message, tone) {
+      const el = document.getElementById(locationPickerMeta[which].statusId);
+      if (!el) return;
+      if (!message) {
+        el.classList.add('hidden');
+        el.textContent = '';
+        return;
+      }
+      el.className = 'text-[11px] mt-1 ' + (
+        tone === 'error' ? 'text-rose-400' :
+        tone === 'warn' ? 'text-amber-400' :
+        'text-emerald-400'
+      );
+      el.textContent = message;
+      el.classList.remove('hidden');
+    }
+
+    function updatePickerClearButton(which) {
+      const m = locationPickerMeta[which];
+      const hasVal = !!(document.getElementById(m.hiddenId).value || document.getElementById(m.inputId).value.trim());
+      document.getElementById(m.clearId).classList.toggle('hidden', !hasVal);
+    }
+
+    function refreshLocationPickers() {
+      for (const which of ['parent', 'existing']) {
+        const m = locationPickerMeta[which];
+        const hidden = document.getElementById(m.hiddenId);
+        const input = document.getElementById(m.inputId);
+        const current = (appState.locations || []).find(l => l.id === hidden.value);
+        if (current) {
+          input.value = current.displayName;
+        } else if (which === 'existing' && appState.locations.length > 0 && !hidden.value) {
+          hidden.value = appState.locations[0].id;
+          input.value = appState.locations[0].displayName;
+        }
+        updatePickerClearButton(which);
+      }
+    }
+
+    function renderLocationDropdown(which) {
+      const m = locationPickerMeta[which];
+      const dd = document.getElementById(m.dropdownId);
+      const query = document.getElementById(m.inputId).value;
+      const matches = filterLocations(query);
+      const selectedId = document.getElementById(m.hiddenId).value;
+      const visible = matches.slice(0, MAX_LOCATION_RESULTS);
+
+      let html = '';
+      if (m.allowEmpty && !query.trim()) {
+        html += `<button type="button" data-loc-id="" onmousedown="selectLocation('${which}', '')" class="w-full text-left px-3 py-2 text-xs text-slate-400 hover:bg-slate-700/70 transition">${escapeHtml(m.emptyLabel)}</button>`;
+      }
+      if (visible.length === 0) {
+        html += `<div class="px-3 py-2.5 text-xs text-slate-500">No matching locations</div>`;
+      } else {
+        visible.forEach((loc, idx) => {
+          const isSel = loc.id === selectedId;
+          const isHi = idx === pickerHighlight[which];
+          const cls = isHi
+            ? 'bg-sky-600/40 text-white'
+            : (isSel ? 'bg-slate-700/60 text-sky-300 font-medium' : 'text-slate-200 hover:bg-slate-700/60');
+          html += `<button type="button" data-loc-id="${escapeHtml(loc.id)}" data-idx="${idx}" onmousedown="selectLocation('${which}', '${escapeHtml(loc.id)}')" class="w-full text-left px-3 py-2 text-xs truncate transition ${cls}">${escapeHtml(loc.displayName)}</button>`;
+        });
+        if (matches.length > MAX_LOCATION_RESULTS) {
+          html += `<div class="px-3 py-1.5 text-[10px] text-slate-400 bg-slate-900/60">Showing ${MAX_LOCATION_RESULTS} of ${matches.length} locations — keep typing to narrow</div>`;
+        }
+      }
+      dd.innerHTML = html;
+    }
+
+    function openLocationDropdown(which) {
+      pickerHighlight[which] = -1;
+      const m = locationPickerMeta[which];
+      // If the input currently shows the already-selected full path, select all so typing replaces cleanly
+      const input = document.getElementById(m.inputId);
+      if (input && document.getElementById(m.hiddenId).value) {
+        input.select();
+      }
+      renderLocationDropdown(which);
+      document.getElementById(m.dropdownId).classList.remove('hidden');
+    }
+
+    function closeLocationDropdown(which) {
+      const m = locationPickerMeta[which];
+      document.getElementById(m.dropdownId).classList.add('hidden');
+      pickerHighlight[which] = -1;
+    }
+
+    function handleLocationSearchInput(which) {
+      const m = locationPickerMeta[which];
+      const val = document.getElementById(m.inputId).value.trim();
+      const hidden = document.getElementById(m.hiddenId);
+      if (!val) {
+        if (hidden.value) {
+          hidden.value = '';
+          if (which === 'existing') handleExistingContainerChanged();
+        }
+      } else {
+        const current = (appState.locations || []).find(l => l.id === hidden.value);
+        if (current && current.displayName !== val) {
+          hidden.value = '';
+        }
+      }
+      pickerHighlight[which] = -1;
+      setPickerStatus(which, '');
+      updatePickerClearButton(which);
+      renderLocationDropdown(which);
+      document.getElementById(m.dropdownId).classList.remove('hidden');
+    }
+
+    async function handleLocationSearchKeydown(e, which) {
+      const m = locationPickerMeta[which];
+      const dd = document.getElementById(m.dropdownId);
+      const isOpen = !dd.classList.contains('hidden');
+      const items = dd.querySelectorAll('button[data-idx]');
+
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        if (!isOpen) openLocationDropdown(which);
+        if (items.length > 0) {
+          pickerHighlight[which] = (pickerHighlight[which] + 1) % items.length;
+          renderLocationDropdown(which);
+          const active = dd.querySelector(`button[data-idx="${pickerHighlight[which]}"]`);
+          if (active) active.scrollIntoView({ block: 'nearest' });
+        }
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (items.length > 0) {
+          pickerHighlight[which] = pickerHighlight[which] <= 0 ? items.length - 1 : pickerHighlight[which] - 1;
+          renderLocationDropdown(which);
+          const active = dd.querySelector(`button[data-idx="${pickerHighlight[which]}"]`);
+          if (active) active.scrollIntoView({ block: 'nearest' });
+        }
+      } else if (e.key === 'Escape') {
+        closeLocationDropdown(which);
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        if (isOpen && pickerHighlight[which] >= 0 && items[pickerHighlight[which]]) {
+          selectLocation(which, items[pickerHighlight[which]].dataset.locId);
+          return;
+        }
+        const raw = document.getElementById(m.inputId).value.trim();
+        if (raw) {
+          // Supports both manual Enter on a unique filter match and USB/Bluetooth HID barcode scanners
+          await resolveScannedLocation(raw, which);
+        }
+      }
+    }
+
+    function selectLocation(which, id) {
+      const m = locationPickerMeta[which];
+      const hidden = document.getElementById(m.hiddenId);
+      const input = document.getElementById(m.inputId);
+      const prev = hidden.value;
+      if (!id) {
+        hidden.value = '';
+        input.value = '';
+      } else {
+        const loc = (appState.locations || []).find(l => l.id === id);
+        hidden.value = loc ? loc.id : '';
+        input.value = loc ? loc.displayName : '';
+      }
+      closeLocationDropdown(which);
+      updatePickerClearButton(which);
+      if (which === 'existing' && hidden.value !== prev) {
+        handleExistingContainerChanged();
+      }
+    }
+
+    function clearLocationSelection(which) {
+      setPickerStatus(which, '');
+      selectLocation(which, '');
+      document.getElementById(locationPickerMeta[which].inputId).focus();
+    }
+
+    document.addEventListener('click', (e) => {
+      for (const which of ['parent', 'existing']) {
+        const wrap = document.getElementById(locationPickerMeta[which].wrapperId);
+        if (wrap && !wrap.contains(e.target)) {
+          closeLocationDropdown(which);
+        }
+      }
+    });
+
+    function extractUUIDFromCode(raw) {
+      const m = String(raw || '').match(/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/);
+      return m ? m[0].toLowerCase() : '';
+    }
+
+    async function resolveScannedLocation(rawCode, which) {
+      const text = String(rawCode || '').trim();
+      if (!text) return;
+      const locs = appState.locations || [];
+
+      // 1. UUID match (from Homebox /location/<uuid>, /item/<uuid>, or raw UUID)
+      const uuid = extractUUIDFromCode(text);
+      if (uuid) {
+        const byId = locs.find(l => l.id.toLowerCase() === uuid);
+        if (byId) {
+          selectLocation(which, byId.id);
+          setPickerStatus(which, `Selected: ${byId.displayName}`, 'ok');
+          return;
+        }
+      }
+
+      // 2. Exact case-insensitive match on location name or full displayName
+      const lower = text.toLowerCase();
+      const exactFull = locs.filter(l => (l.displayName || '').toLowerCase() === lower);
+      if (exactFull.length === 1) {
+        selectLocation(which, exactFull[0].id);
+        setPickerStatus(which, `Selected: ${exactFull[0].displayName}`, 'ok');
+        return;
+      }
+      const exactName = locs.filter(l => (l.name || '').toLowerCase() === lower);
+      if (exactName.length === 1) {
+        selectLocation(which, exactName[0].id);
+        setPickerStatus(which, `Selected: ${exactName[0].displayName}`, 'ok');
+        return;
+      }
+
+      // 3. Backend lookup via Homebox /api/v1/assets/{assetId} (for /a/000-001 QR codes or asset barcodes)
+      try {
+        const res = await fetch(`/api/locations/lookup?code=${encodeURIComponent(text)}`);
+        if (res.ok) {
+          const data = await res.json();
+          const apiMatches = (data.matches || [])
+            .map(m => locs.find(l => l.id === m.id))
+            .filter(Boolean);
+          if (apiMatches.length === 1) {
+            selectLocation(which, apiMatches[0].id);
+            setPickerStatus(which, `Selected via Asset ID: ${apiMatches[0].displayName}`, 'ok');
+            return;
+          }
+          if (apiMatches.length > 1) {
+            const input = document.getElementById(locationPickerMeta[which].inputId);
+            input.value = apiMatches[0].name;
+            updatePickerClearButton(which);
+            openLocationDropdown(which);
+            setPickerStatus(which, `Multiple locations matched "${text}" — please choose one.`, 'warn');
+            return;
+          }
+        }
+      } catch (_) { /* fall through to local filter */ }
+
+      // 4. Fallback: filter locally; auto-select if unambiguous (exactly 1 partial match), else show filtered list
+      const filtered = filterLocations(text);
+      if (filtered.length === 1) {
+        selectLocation(which, filtered[0].id);
+        setPickerStatus(which, `Selected: ${filtered[0].displayName}`, 'ok');
+        return;
+      }
+      const input = document.getElementById(locationPickerMeta[which].inputId);
+      input.value = text;
+      updatePickerClearButton(which);
+      renderLocationDropdown(which);
+      document.getElementById(locationPickerMeta[which].dropdownId).classList.remove('hidden');
+      if (filtered.length > 1) {
+        setPickerStatus(which, `${filtered.length} locations match "${text}" — tap one to select.`, 'warn');
+      } else {
+        setPickerStatus(which, `No location found for "${text}".`, 'error');
+      }
+    }
+
+    async function openLocationScanner(which) {
+      scannerTargetPicker = which;
+      scannerHandled = false;
+      const modal = document.getElementById('locationScannerModal');
+      const errEl = document.getElementById('locationScannerError');
+      errEl.classList.add('hidden');
+      errEl.textContent = '';
+      modal.classList.remove('hidden');
+
+      if (!window.isSecureContext && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+        errEl.textContent = 'Camera scanning requires HTTPS (or localhost). You can still type or use a hardware barcode scanner in the search box.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      if (typeof Html5Qrcode === 'undefined') {
+        errEl.textContent = 'Scanner library is still loading — please try again in a moment.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      try {
+        activeQrScanner = new Html5Qrcode('locationQrReader', { verbose: false });
+        await activeQrScanner.start(
+          { facingMode: 'environment' },
+          { fps: 10, qrbox: { width: 240, height: 180 }, aspectRatio: 1.0 },
+          async (decodedText) => {
+            if (scannerHandled) return;
+            scannerHandled = true;
+            const target = scannerTargetPicker;
+            await closeLocationScanner();
+            await resolveScannedLocation(decodedText, target);
+          },
+          () => {}
+        );
+      } catch (err) {
+        errEl.textContent = 'Could not start camera: ' + (err && err.message ? err.message : String(err));
+        errEl.classList.remove('hidden');
+      }
+    }
+
+    async function closeLocationScanner() {
+      const modal = document.getElementById('locationScannerModal');
+      modal.classList.add('hidden');
+      if (activeQrScanner) {
+        const inst = activeQrScanner;
+        activeQrScanner = null;
+        try {
+          if (inst.isScanning) await inst.stop();
+          await inst.clear();
+        } catch (_) {}
       }
     }
 
@@ -1401,8 +1805,8 @@
           alert(appState.mode === 'add' ? 'Please select a target container to add items into.' : 'Please select an existing container.');
           return;
         }
-        const selOption = document.getElementById('existingContainerSelect').selectedOptions[0];
-        containerName = selOption ? selOption.text : (appState.mode === 'add' ? 'Target Container' : 'Updated Container');
+        const selLoc = (appState.locations || []).find(l => l.id === containerId);
+        containerName = selLoc ? selLoc.displayName : (appState.mode === 'add' ? 'Target Container' : 'Updated Container');
       }
 
       const rows = document.querySelectorAll('#itemsList > div[data-status]');
