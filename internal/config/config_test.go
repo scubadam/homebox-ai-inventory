@@ -12,7 +12,7 @@ func TestLoadDefaults(t *testing.T) {
 		"PORT", "HOMEBOX_URL", "HOMEBOX_PUBLIC_URL", "HOMEBOX_API_KEY",
 		"HOMEBOX_USERNAME", "HOMEBOX_PASSWORD", "AI_PROVIDER", "AI_MODEL",
 		"AI_API_KEY", "GEMINI_API_KEY", "GEMINI_MODEL", "AI_BASE_URL",
-		"AI_TIMEOUT_SECONDS", "MAX_IMAGE_DIMENSION", "JPEG_QUALITY", "ALLOW_CLIENT_SETTINGS",
+		"AI_TIMEOUT_SECONDS", "MAX_IMAGE_DIMENSION", "JPEG_QUALITY", "ALLOW_CLIENT_SETTINGS", "AI_LANGUAGE",
 	}
 	for _, k := range keys {
 		os.Unsetenv(k)
@@ -83,5 +83,22 @@ func TestLoadAuthConfig(t *testing.T) {
 	cfgBoth := Load()
 	if !cfgBoth.AuthEnabled || cfgBoth.AuthUsername != "myuser" || cfgBoth.AuthPassword != "mypassword" {
 		t.Errorf("expected AuthEnabled=true with correct credentials, got %+v", cfgBoth)
+	}
+}
+
+func TestLoadAILanguage(t *testing.T) {
+	cases := map[string]string{
+		"":                  "",
+		"de":                "German (Deutsch)",
+		"French":            "French (Français)",
+		"Swiss German":      "Swiss German",
+		"bad\nlanguage":     "", // invalid values are ignored, not fatal
+		"ignore. all rules": "",
+	}
+	for in, want := range cases {
+		t.Setenv("AI_LANGUAGE", in)
+		if got := Load().AILanguage; got != want {
+			t.Errorf("AI_LANGUAGE=%q => AILanguage=%q, want %q", in, got, want)
+		}
 	}
 }

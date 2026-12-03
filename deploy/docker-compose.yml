@@ -31,6 +31,7 @@ services:
       - AI_API_KEY=${AI_API_KEY:-}
       - AI_MODEL=${AI_MODEL:-gemini-2.5-flash}
       - AI_BASE_URL=${AI_BASE_URL:-}
+      - AI_LANGUAGE=${AI_LANGUAGE:-}
     ports:
       - "8000:8000"
     depends_on:

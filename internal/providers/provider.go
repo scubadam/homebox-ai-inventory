@@ -23,6 +23,9 @@ type AnalyzeRequest struct {
 	ExistingTypeNames []string
 	ExistingItems     []homebox.ContainerItem
 	IsolateItemPhotos bool
+	// Language is the resolved output language label (e.g. "German (Deutsch)").
+	// Empty means no language instruction (the model's default, typically English).
+	Language string
 }
 
 // RawDetectedItem represents an item returned by the AI model's structured JSON output.
@@ -159,6 +162,7 @@ EXTERIOR COVER DETECTION:
 	}
 
 	catsJoined := strings.Join(req.ExistingTypeNames, ", ")
+	languageInstructions := buildLanguageInstructions(req.Language)
 	if existingContext == "" {
 		existingContext = "Suggest a concise title for the container or box describing its primary contents."
 	}
@@ -185,7 +189,25 @@ INSTRUCTIONS:
    - status ("new" or "matched")
    - existing_id (if matched to an existing item, otherwise null)
    - photo_indices (array of 0-based integers matching the photos where this item appears, e.g. [0] or [1])%s
-`, multiPhotoNote, catsJoined, existingContext, catsJoined, cropInstructions)
+%s`, multiPhotoNote, catsJoined, existingContext, catsJoined, cropInstructions, languageInstructions)
+}
+
+// buildLanguageInstructions returns the prompt section that localizes
+// human-readable output. It returns "" when no language is configured so the
+// default prompt (and model behavior) is unchanged.
+func buildLanguageInstructions(language string) string {
+	language = strings.TrimSpace(language)
+	if language == "" {
+		return ""
+	}
+	return fmt.Sprintf(`
+OUTPUT LANGUAGE: %[1]s
+- Write container_name, every item 'name', every item 'description', and every entry in recommended_new_categories in %[1]s.
+- Keep all JSON keys and the 'status' values ("new" / "matched") exactly as specified; never translate them.
+- Keep 'existing_id' and 'fallback_existing_category' exactly as given (verbatim, untranslated) so they can be matched.
+- If an existing category already fits an item, use that existing category name verbatim for 'category'; only newly recommended category names are written in %[1]s.
+- Keep proper nouns, brand names, model numbers and measurements as they appear on the item.
+`, language)
 }
 
 // ParseCleanJSON strips optional markdown code fences (```json ... ```) before unmarshaling

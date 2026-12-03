@@ -49,6 +49,10 @@ spec:
             - name: AI_BASE_URL
               value: {{ .Values.ai.baseUrl | quote }}
             {{- end }}
+            {{- if .Values.ai.language }}
+            - name: AI_LANGUAGE
+              value: {{ .Values.ai.language | quote }}
+            {{- end }}
             - name: AI_TIMEOUT_SECONDS
               value: {{ .Values.ai.timeoutSeconds | quote }}
             - name: MAX_IMAGE_DIMENSION

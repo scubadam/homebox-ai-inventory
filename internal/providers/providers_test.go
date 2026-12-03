@@ -287,3 +287,90 @@ func TestGeminiProviderAnalyzeWithExteriorCover(t *testing.T) {
 		t.Errorf("expected no box_2d on parsed item, got %+v", res.Items)
 	}
 }
+
+func TestBuildPromptLanguageInstructions(t *testing.T) {
+	base := AnalyzeRequest{
+		Mode:              "new",
+		Images:            []ImageInput{{Filename: "a.jpg"}},
+		ExistingTypeNames: []string{"Tools"},
+	}
+
+	// No language configured: prompt is unchanged (no language section).
+	if p := BuildPrompt(base); strings.Contains(p, "OUTPUT LANGUAGE") {
+		t.Errorf("did not expect a language section when Language is empty")
+	}
+
+	for _, mode := range []string{"new", "update", "add"} {
+		req := base
+		req.Mode = mode
+		req.Language = "German (Deutsch)"
+		p := BuildPrompt(req)
+		if !strings.Contains(p, "OUTPUT LANGUAGE: German (Deutsch)") {
+			t.Errorf("mode %s: expected language header in prompt", mode)
+		}
+		for _, want := range []string{
+			"container_name", "recommended_new_categories",
+			"Keep all JSON keys", "existing_id", "fallback_existing_category", "verbatim",
+		} {
+			if !strings.Contains(p, want) {
+				t.Errorf("mode %s: expected %q in language instructions", mode, want)
+			}
+		}
+	}
+
+	// Whitespace-only language is treated as unset.
+	req := base
+	req.Language = "   "
+	if p := BuildPrompt(req); strings.Contains(p, "OUTPUT LANGUAGE") {
+		t.Errorf("whitespace-only language should not add instructions")
+	}
+}
+
+func TestProvidersSendLanguageInstruction(t *testing.T) {
+	var geminiBody, ollamaBody, openaiBody string
+	capture := func(dst *string, resp string) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			b := new(strings.Builder)
+			buf := make([]byte, 4096)
+			for {
+				n, err := r.Body.Read(buf)
+				b.Write(buf[:n])
+				if err != nil {
+					break
+				}
+			}
+			*dst = b.String()
+			_, _ = w.Write([]byte(resp))
+		}
+	}
+	items := `{\"container_name\":\"Werkzeugkiste\",\"items\":[]}`
+	gSrv := httptest.NewServer(capture(&geminiBody, `{"candidates":[{"content":{"parts":[{"text":"`+items+`"}]}}]}`))
+	defer gSrv.Close()
+	oSrv := httptest.NewServer(capture(&ollamaBody, `{"message":{"content":"`+items+`"}}`))
+	defer oSrv.Close()
+	aSrv := httptest.NewServer(capture(&openaiBody, `{"choices":[{"message":{"content":"`+items+`"}}]}`))
+	defer aSrv.Close()
+
+	req := AnalyzeRequest{
+		Mode:     "new",
+		Language: "Spanish (Español)",
+		Images:   []ImageInput{{Filename: "a.jpg", Bytes: []byte("x"), ContentType: "image/jpeg"}},
+	}
+	ctx := context.Background()
+
+	res, err := NewGeminiProvider(gSrv.URL, "m", "key", time.Second).Analyze(ctx, req)
+	if err != nil || res.ContainerName != "Werkzeugkiste" {
+		t.Fatalf("gemini analyze: res=%+v err=%v", res, err)
+	}
+	if _, err := NewOllamaOpenAIProvider("ollama", oSrv.URL, "m", "", time.Second).Analyze(ctx, req); err != nil {
+		t.Fatalf("ollama analyze: %v", err)
+	}
+	if _, err := NewOllamaOpenAIProvider("openai", aSrv.URL, "m", "k", time.Second).Analyze(ctx, req); err != nil {
+		t.Fatalf("openai analyze: %v", err)
+	}
+	for name, body := range map[string]string{"gemini": geminiBody, "ollama": ollamaBody, "openai": openaiBody} {
+		if !strings.Contains(body, "OUTPUT LANGUAGE: Spanish") {
+			t.Errorf("%s request did not carry the language instruction", name)
+		}
+	}
+}

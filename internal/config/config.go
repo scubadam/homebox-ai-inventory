@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/scubadam/homebox-ai-inventory/internal/languages"
 )
 
 // Config holds the runtime configuration for homebox-ai-inventory.
@@ -20,6 +22,7 @@ type Config struct {
 	AIModel             string
 	AIAPIKey            string
 	AIBaseURL           string
+	AILanguage          string // resolved default output language label (empty = model default); see AI_LANGUAGE
 	AITimeout           time.Duration
 	MaxImageDimension   int
 	JPEGQuality         int
@@ -75,6 +78,13 @@ func Load() *Config {
 	}
 	aiBaseURL := strings.TrimRight(getEnv("AI_BASE_URL", defaultBaseURL), "/")
 
+	// AI_LANGUAGE: ISO code ("de"), language name ("German"), or free text. Empty = model default.
+	aiLanguage, langErr := languages.Resolve(getEnv("AI_LANGUAGE", ""))
+	if langErr != nil {
+		log.Printf("WARNING: ignoring AI_LANGUAGE: %v", langErr)
+		aiLanguage = ""
+	}
+
 	timeoutSec := getEnvInt("AI_TIMEOUT_SECONDS", 60)
 	maxDim := getEnvInt("MAX_IMAGE_DIMENSION", 1600)
 	jpegQual := getEnvInt("JPEG_QUALITY", 85)
@@ -98,6 +108,7 @@ func Load() *Config {
 		AIModel:             aiModel,
 		AIAPIKey:            aiKey,
 		AIBaseURL:           aiBaseURL,
+		AILanguage:          aiLanguage,
 		AITimeout:           time.Duration(timeoutSec) * time.Second,
 		MaxImageDimension:   maxDim,
 		JPEGQuality:         jpegQual,

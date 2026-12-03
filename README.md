@@ -50,6 +50,12 @@ Configure your preferred vision model via environment variables:
 | **OpenAI / Compatible** | `openai` | `gpt-4o-mini` | Hosted alternative | Also supports OpenRouter, LiteLLM, Groq, and vLLM. |
 | **Anthropic Claude** | `anthropic` | `claude-3-5-sonnet` | Custom / Community | Stubbed and ready for community PRs. |
 
+### 🌍 Output Language
+
+By default the AI writes item names, descriptions and suggested categories in English. Set `AI_LANGUAGE` (Helm: `ai.language`) to change the server-wide default, using an ISO 639-1 code (`de`, `fr`, `es`, ...), a language name (`German`, `Deutsch`), or any short free-text language the model understands. Each user can also pick a language per device from the ⚙️ **Settings** screen in the PWA; that choice overrides the server default.
+
+Existing Homebox categories are matched verbatim and never translated; only newly suggested categories, names and descriptions are localized. Languages live in a single registry in [`internal/languages`](internal/languages/languages.go), so adding one is a one-line change.
+
 ---
 
 ## 🚀 Quickstart: Docker Compose
