@@ -11,6 +11,7 @@ func TestEmbeddedStaticAssets(t *testing.T) {
 		"static/index.html",
 		"static/manifest.json",
 		"static/sw.js",
+		"static/helpers.js",
 	}
 
 	for _, path := range required {

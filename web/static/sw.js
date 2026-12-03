@@ -1,7 +1,8 @@
-const CACHE_NAME = 'homebox-ai-shell-v3';
+const CACHE_NAME = 'homebox-ai-shell-v4';
 const SHELL_ASSETS = [
   '/',
   '/manifest.json',
+  '/helpers.js',
   '/html5-qrcode.min.js'
 ];
 

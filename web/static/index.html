@@ -10,6 +10,7 @@
   <link rel="manifest" href="/manifest.json">
   <title>Homebox AI Inventory</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/helpers.js"></script>
   <script src="/html5-qrcode.min.js" defer></script>
   <script>
     tailwind.config = {
@@ -337,15 +338,7 @@
   </div>
 
   <script>
-    function escapeHtml(str) {
-      if (str === null || str === undefined) return '';
-      return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#039;');
-    }
+    const { escapeHtml, formatProviderDisplayName, formatLanguageLabel, extractUUIDFromCode, filterLocations: filterLocationsList } = window.AppHelpers;
 
     let appState = {
       mode: 'new', // 'new', 'update', or 'add'
@@ -367,13 +360,7 @@
     };
 
     function getProviderDisplayName() {
-      const p = (appState.aiProvider || 'AI').trim();
-      const lower = p.toLowerCase();
-      if (lower === 'gemini') return 'Gemini';
-      if (lower === 'ollama') return 'Ollama';
-      if (lower === 'openai') return 'OpenAI';
-      if (lower === 'anthropic') return 'Claude';
-      return p.charAt(0).toUpperCase() + p.slice(1);
+      return formatProviderDisplayName(appState.aiProvider);
     }
 
     function updateProviderLabels() {
@@ -538,22 +525,7 @@
     let scannerHandled = false;
 
     function filterLocations(query) {
-      const q = (query || '').trim().toLowerCase();
-      const all = appState.locations || [];
-      if (!q) return all;
-      const tokens = q.split(/\s+/).filter(Boolean);
-      const exact = [];
-      const prefix = [];
-      const rest = [];
-      for (const loc of all) {
-        const disp = (loc.displayName || '').toLowerCase();
-        const name = (loc.name || '').toLowerCase();
-        if (!tokens.every(t => disp.includes(t) || name.includes(t))) continue;
-        if (name === q || disp === q) exact.push(loc);
-        else if (name.startsWith(q) || disp.startsWith(q)) prefix.push(loc);
-        else rest.push(loc);
-      }
-      return exact.concat(prefix, rest);
+      return filterLocationsList(appState.locations || [], query);
     }
 
     function setPickerStatus(which, message, tone) {
@@ -738,11 +710,6 @@
         }
       }
     });
-
-    function extractUUIDFromCode(raw) {
-      const m = String(raw || '').match(/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/);
-      return m ? m[0].toLowerCase() : '';
-    }
 
     async function resolveScannedLocation(rawCode, which) {
       const text = String(rawCode || '').trim();
