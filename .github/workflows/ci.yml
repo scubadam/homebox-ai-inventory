@@ -64,6 +64,8 @@ jobs:
   pwa-test:
     name: PWA Unit & E2E Tests
     runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.2-noble
     steps:
       - name: Checkout Code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -74,23 +76,14 @@ jobs:
           go-version: '1.27'
           cache: true
 
-      - name: Set up Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: '22'
-          cache: 'npm'
-          cache-dependency-path: tests/pwa/package-lock.json
-
       - name: Run PWA JS Unit Tests
         run: node --test tests/pwa/unit/*.test.mjs
 
-      - name: Install Playwright (Chromium & WebKit)
+      - name: Install Playwright Test Runner
         working-directory: tests/pwa
-        run: |
-          npm ci
-          npx playwright install --with-deps chromium webkit
+        run: npm ci
 
-      - name: Run Playwright E2E Tests
+      - name: Run Playwright E2E Tests (Chromium & WebKit)
         working-directory: tests/pwa
         run: npm run test:e2e
 
