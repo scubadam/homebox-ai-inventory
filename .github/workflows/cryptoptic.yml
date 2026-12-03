@@ -29,6 +29,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: cryptoptic-cbom-javascript
-          path: ${{ steps.cryptoptic.outputs.results-directory }}
+          path: org-sarif
           retention-days: 30
           if-no-files-found: warn
