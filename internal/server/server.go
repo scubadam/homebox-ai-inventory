@@ -59,6 +59,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /", s.handleIndex)
 	mux.HandleFunc("GET /manifest.json", s.handleManifest)
 	mux.HandleFunc("GET /sw.js", s.handleServiceWorker)
+	mux.HandleFunc("GET /helpers.js", s.handleHelpersJS)
 
 	// Health & status routes
 	mux.HandleFunc("GET /api/health", s.handleHealth)
@@ -174,6 +175,17 @@ func (s *Server) handleServiceWorker(w http.ResponseWriter, _ *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/javascript")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(data)
+}
+
+func (s *Server) handleHelpersJS(w http.ResponseWriter, _ *http.Request) {
+	data, err := fs.ReadFile(web.StaticFS, "static/helpers.js")
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "helpers.js not found")
+		return
+	}
+	w.Header().Set("Content-Type", "application/javascript; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(data)
 }

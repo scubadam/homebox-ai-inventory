@@ -79,4 +79,13 @@ go test -v -race ./...
 
 # Run live Homebox & VLM integration tests (requires live instances)
 TEST_HOMEBOX_URL=http://localhost:7745 go test -tags=integration -v ./tests/integration/...
+
+# Run PWA JS unit tests (zero npm dependencies, Node 22+)
+SKIP_E2E=1 ./scripts/test-pwa.sh
+
+# Run full PWA suite (JS unit + Playwright E2E against real Go server & mock Homebox)
+./scripts/test-pwa.sh
+
+# Run Go unit + PWA unit + Playwright E2E tests together
+./scripts/test-all.sh
 ```
