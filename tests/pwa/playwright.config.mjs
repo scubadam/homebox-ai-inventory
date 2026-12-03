@@ -23,6 +23,12 @@ export default defineConfig({
         ...devices['Pixel 7'],
       },
     },
+    {
+      name: 'mobile-safari',
+      use: {
+        ...devices['iPhone 14'],
+      },
+    },
   ],
   webServer: {
     command: 'node start-test-stack.mjs',

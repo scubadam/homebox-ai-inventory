@@ -84,11 +84,11 @@ jobs:
       - name: Run PWA JS Unit Tests
         run: node --test tests/pwa/unit/*.test.mjs
 
-      - name: Install Playwright & Chromium
+      - name: Install Playwright (Chromium & WebKit)
         working-directory: tests/pwa
         run: |
           npm ci
-          npx playwright install --with-deps chromium
+          npx playwright install --with-deps chromium webkit
 
       - name: Run Playwright E2E Tests
         working-directory: tests/pwa
