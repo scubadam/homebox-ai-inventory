@@ -11,6 +11,7 @@
   <title>Homebox AI Inventory</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="/helpers.js"></script>
+  <script src="/i18n.js"></script>
   <script src="/html5-qrcode.min.js" defer></script>
   <script>
     tailwind.config = {
@@ -37,16 +38,16 @@
         📦
       </div>
       <div>
-        <h1 class="text-base font-bold tracking-tight text-white">AI Inventory</h1>
-        <p class="text-xs text-slate-400">Homebox Assistant</p>
+        <h1 class="text-base font-bold tracking-tight text-white" data-i18n="header.title">AI Inventory</h1>
+        <p class="text-xs text-slate-400" data-i18n="header.subtitle">Homebox Assistant</p>
       </div>
     </div>
     <div class="flex items-center space-x-2">
       <button onclick="openNewCategoryModal()" class="text-xs bg-slate-800 hover:bg-slate-700 text-sky-400 border border-slate-700 font-medium px-2.5 py-1.5 rounded-lg flex items-center space-x-1">
-        <span>+ Type</span>
+        <span data-i18n="header.add_type">+ Type</span>
       </button>
-      <button onclick="openSettingsModal()" id="settingsBtn" title="Settings" aria-label="Settings" class="p-2 text-slate-400 hover:text-white rounded-lg active:bg-slate-800 transition">⚙️</button>
-      <button onclick="loadBootstrapData()" class="p-2 text-slate-400 hover:text-white rounded-lg active:bg-slate-800 transition">
+      <button onclick="openSettingsModal()" id="settingsBtn" title="Settings" aria-label="Settings" data-i18n-title="header.settings" data-i18n-aria-label="header.settings" class="p-2 text-slate-400 hover:text-white rounded-lg active:bg-slate-800 transition">⚙️</button>
+      <button onclick="loadBootstrapData()" title="Refresh" aria-label="Refresh" data-i18n-title="header.refresh" data-i18n-aria-label="header.refresh" class="p-2 text-slate-400 hover:text-white rounded-lg active:bg-slate-800 transition">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
       </button>
     </div>
@@ -55,13 +56,13 @@
   <main class="max-w-md mx-auto px-4 py-4 space-y-4">
     <!-- Mode Switcher: New vs Update vs Add -->
     <div class="grid grid-cols-3 gap-1 bg-slate-900 p-1 rounded-xl border border-slate-800 text-xs font-semibold">
-      <button id="modeNewBtn" onclick="setMode('new')" class="py-2 rounded-lg bg-sky-600 text-white shadow transition">
+      <button id="modeNewBtn" onclick="setMode('new')" data-i18n="mode.new" class="py-2 rounded-lg bg-sky-600 text-white shadow transition">
         📦 New Box
       </button>
-      <button id="modeUpdateBtn" onclick="setMode('update')" class="py-2 rounded-lg text-slate-400 hover:text-white transition">
+      <button id="modeUpdateBtn" onclick="setMode('update')" data-i18n="mode.update" class="py-2 rounded-lg text-slate-400 hover:text-white transition">
         🔄 Re-Inventory
       </button>
-      <button id="modeAddBtn" onclick="setMode('add')" class="py-2 rounded-lg text-slate-400 hover:text-white transition">
+      <button id="modeAddBtn" onclick="setMode('add')" data-i18n="mode.add" class="py-2 rounded-lg text-slate-400 hover:text-white transition">
         ➕ Add Items
       </button>
     </div>
@@ -76,20 +77,20 @@
       <!-- NEW CONTAINER FIELDS -->
       <div id="newContainerFields" class="space-y-3">
         <div>
-          <label for="parentLocationSearch" class="block text-xs font-medium text-slate-400 mb-1">Parent Location</label>
+          <label for="parentLocationSearch" data-i18n="step1.parent_location" class="block text-xs font-medium text-slate-400 mb-1">Parent Location</label>
           <input type="hidden" id="parentLocation" value="">
           <div class="relative" id="parentLocationPicker">
             <div class="flex items-center space-x-1.5">
               <div class="relative flex-1">
-                <input type="text" id="parentLocationSearch" autocomplete="off" placeholder="Search or scan parent (optional)..."
+                <input type="text" id="parentLocationSearch" autocomplete="off" placeholder="Search or scan parent (optional)..." data-i18n-placeholder="step1.parent_placeholder"
                   onfocus="openLocationDropdown('parent')"
                   oninput="handleLocationSearchInput('parent')"
                   onkeydown="handleLocationSearchKeydown(event, 'parent')"
                   class="w-full bg-slate-800 border border-slate-700 rounded-xl pl-3 pr-8 py-2.5 text-sm text-white placeholder-slate-500 focus:ring-2 focus:ring-sky-500 focus:outline-none">
-                <button type="button" id="parentLocationClear" onclick="clearLocationSelection('parent')" title="Clear selection" aria-label="Clear parent location"
+                <button type="button" id="parentLocationClear" onclick="clearLocationSelection('parent')" title="Clear selection" data-i18n-title="picker.clear" aria-label="Clear parent location"
                   class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white px-1 text-base leading-none">&times;</button>
               </div>
-              <button type="button" onclick="openLocationScanner('parent')" title="Scan location QR or barcode" aria-label="Scan parent location QR or barcode"
+              <button type="button" onclick="openLocationScanner('parent')" title="Scan location QR or barcode" data-i18n-title="picker.scan_tooltip" aria-label="Scan parent location QR or barcode"
                 class="shrink-0 bg-slate-800 hover:bg-slate-700 active:bg-slate-600 text-sky-400 border border-slate-700 rounded-xl p-2.5 transition">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7V5a2 2 0 012-2h2m10 0h2a2 2 0 012 2v2m0 10v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M7 7h3v3H7V7zm7 0h3v3h-3V7zM7 14h3v3H7v-3zm7 3h3m-3-3h1m2 0h0"/></svg>
               </button>
@@ -101,14 +102,14 @@
 
         <div class="grid grid-cols-2 gap-2">
           <div>
-            <label class="block text-xs font-medium text-slate-400 mb-1">Container Type</label>
+            <label data-i18n="step1.container_type" class="block text-xs font-medium text-slate-400 mb-1">Container Type</label>
             <select id="containerType" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:ring-2 focus:ring-sky-500 focus:outline-none">
-              <option value="">Loading...</option>
+              <option value="" data-i18n="step1.loading">Loading...</option>
             </select>
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-400 mb-1">Container Name</label>
-            <input type="text" id="containerName" placeholder="e.g. Box 4" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:ring-2 focus:ring-sky-500 focus:outline-none">
+            <label data-i18n="step1.container_name" class="block text-xs font-medium text-slate-400 mb-1">Container Name</label>
+            <input type="text" id="containerName" placeholder="e.g. Box 4" data-i18n-placeholder="step1.container_name_placeholder" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:ring-2 focus:ring-sky-500 focus:outline-none">
           </div>
         </div>
       </div>
@@ -121,15 +122,15 @@
           <div class="relative" id="existingContainerPicker">
             <div class="flex items-center space-x-1.5">
               <div class="relative flex-1">
-                <input type="text" id="existingContainerSearch" autocomplete="off" placeholder="Search or scan location..."
+                <input type="text" id="existingContainerSearch" autocomplete="off" placeholder="Search or scan location..." data-i18n-placeholder="step1.existing_placeholder"
                   onfocus="openLocationDropdown('existing')"
                   oninput="handleLocationSearchInput('existing')"
                   onkeydown="handleLocationSearchKeydown(event, 'existing')"
                   class="w-full bg-slate-800 border border-slate-700 rounded-xl pl-3 pr-8 py-2.5 text-sm text-white placeholder-slate-500 focus:ring-2 focus:ring-sky-500 focus:outline-none">
-                <button type="button" id="existingContainerClear" onclick="clearLocationSelection('existing')" title="Clear selection" aria-label="Clear container selection"
+                <button type="button" id="existingContainerClear" onclick="clearLocationSelection('existing')" title="Clear selection" data-i18n-title="picker.clear" aria-label="Clear container selection"
                   class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white px-1 text-base leading-none">&times;</button>
               </div>
-              <button type="button" onclick="openLocationScanner('existing')" title="Scan location QR or barcode" aria-label="Scan container QR or barcode"
+              <button type="button" onclick="openLocationScanner('existing')" title="Scan location QR or barcode" data-i18n-title="picker.scan_tooltip" aria-label="Scan container QR or barcode"
                 class="shrink-0 bg-slate-800 hover:bg-slate-700 active:bg-slate-600 text-sky-400 border border-slate-700 rounded-xl p-2.5 transition">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7V5a2 2 0 012-2h2m10 0h2a2 2 0 012 2v2m0 10v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M7 7h3v3H7V7zm7 0h3v3h-3V7zM7 14h3v3H7v-3zm7 3h3m-3-3h1m2 0h0"/></svg>
               </button>
@@ -138,7 +139,7 @@
           </div>
           <p id="existingContainerStatus" class="hidden text-[11px] mt-1"></p>
         </div>
-        <div id="existingItemsPreview" class="text-xs bg-slate-950 p-2.5 rounded-lg border border-slate-800 text-slate-400 hidden">
+        <div id="existingItemsPreview" class="text-xs bg-slate-950 p-2.5 rounded-lg border border-slate-800 text-slate-400 hidden" data-i18n="step1.loading_items">
           Loading current items...
         </div>
       </div>
@@ -149,14 +150,14 @@
       <div class="flex items-center justify-between">
         <div class="flex items-center space-x-2 text-sky-400 text-xs font-semibold uppercase tracking-wider">
           <span class="w-5 h-5 rounded-full bg-sky-950 border border-sky-800 flex items-center justify-center text-sky-300">2</span>
-          <span>Photos (<span id="photoCount">0</span>)</span>
+          <span><span data-i18n="step2.photos">Photos</span> (<span id="photoCount">0</span>)</span>
         </div>
         <div class="flex items-center space-x-1.5">
-          <button type="button" onclick="triggerCamera()" title="Take photo using camera" class="text-xs bg-slate-800 hover:bg-slate-700 active:bg-slate-600 text-sky-400 border border-slate-700 font-medium px-2.5 py-1 rounded-lg flex items-center space-x-1 transition">
-            <span>📷 Camera</span>
+          <button type="button" onclick="triggerCamera()" title="Take photo using camera" data-i18n-title="step2.camera_tooltip" class="text-xs bg-slate-800 hover:bg-slate-700 active:bg-slate-600 text-sky-400 border border-slate-700 font-medium px-2.5 py-1 rounded-lg flex items-center space-x-1 transition">
+            <span data-i18n="step2.camera">📷 Camera</span>
           </button>
-          <button type="button" onclick="triggerUpload()" title="Upload photos from library" class="text-xs bg-slate-800 hover:bg-slate-700 active:bg-slate-600 text-indigo-400 border border-slate-700 font-medium px-2.5 py-1 rounded-lg flex items-center space-x-1 transition">
-            <span>🖼️ Upload</span>
+          <button type="button" onclick="triggerUpload()" title="Upload photos from library" data-i18n-title="step2.upload_tooltip" class="text-xs bg-slate-800 hover:bg-slate-700 active:bg-slate-600 text-indigo-400 border border-slate-700 font-medium px-2.5 py-1 rounded-lg flex items-center space-x-1 transition">
+            <span data-i18n="step2.upload">🖼️ Upload</span>
           </button>
         </div>
       </div>
@@ -168,10 +169,10 @@
       <div id="existingPhotosSection" class="hidden space-y-2 bg-slate-950/60 border border-slate-800 rounded-xl p-3">
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-1.5">
-            <span class="text-xs font-bold text-slate-300">Existing Container Photos</span>
+            <span class="text-xs font-bold text-slate-300" data-i18n="step2.existing_photos">Existing Container Photos</span>
             <span id="existingPhotoCount" class="text-[10px] bg-slate-800 text-slate-400 px-1.5 py-0.5 rounded font-mono">0</span>
           </div>
-          <span class="text-[10px] text-slate-500">Tap ⭐ for Cover, 🗑️ to Delete</span>
+          <span class="text-[10px] text-slate-500" data-i18n="step2.existing_photos_hint">Tap ⭐ for Cover, 🗑️ to Delete</span>
         </div>
         <div id="existingPhotosList" class="flex space-x-2 overflow-x-auto pb-1 scrollbar-none">
           <!-- Existing photos rendered here -->
@@ -215,8 +216,8 @@
         <label for="isolateItemsCheckbox" class="flex items-start space-x-2.5 bg-slate-950/70 border border-slate-800 hover:border-slate-700 rounded-xl p-2.5 cursor-pointer select-none transition">
           <input type="checkbox" id="isolateItemsCheckbox" class="mt-0.5 h-4 w-4 rounded border-slate-600 bg-slate-800 text-sky-500 focus:ring-sky-500 focus:ring-offset-slate-900">
           <div class="flex-1 leading-tight">
-            <div class="text-xs font-medium text-slate-200">✂️ Extract isolated item photos</div>
-            <div class="text-[10px] text-slate-400 mt-0.5">Crop each item from your photos as its own thumbnail (verify before saving)</div>
+            <div class="text-xs font-medium text-slate-200" data-i18n="step2.isolate_title">✂️ Extract isolated item photos</div>
+            <div class="text-[10px] text-slate-400 mt-0.5" data-i18n="step2.isolate_sub">Crop each item from your photos as its own thumbnail (verify before saving)</div>
           </div>
         </label>
 
@@ -228,14 +229,14 @@
       <div id="scanningIndicator" class="hidden py-8 flex flex-col items-center justify-center space-y-3">
         <div class="w-10 h-10 border-4 border-sky-500/20 border-t-sky-500 rounded-full animate-spin"></div>
         <p class="text-sm font-medium text-sky-300" id="scanStatusText">AI is analyzing photos...</p>
-        <p class="text-xs text-slate-400">Deduplicating angles & counting</p>
+        <p class="text-xs text-slate-400" data-i18n="step2.deduplicating">Deduplicating angles & counting</p>
       </div>
     </div>
 
     <!-- Recommended Categories Banner (If AI suggests new ones) -->
     <div id="recommendedCategoriesBanner" class="hidden bg-indigo-950/60 border border-indigo-800/80 rounded-2xl p-4 space-y-2">
       <div class="flex items-center space-x-2 text-indigo-400 text-xs font-bold uppercase tracking-wider">
-        <span>💡 Suggested New Categories</span>
+        <span data-i18n="rec_cats.title">💡 Suggested New Categories</span>
       </div>
       <p class="text-xs text-indigo-200" id="recCategoriesProviderText">AI detected items that might deserve their own category:</p>
       <div id="recCatsList" class="flex flex-wrap gap-2 pt-1">
@@ -248,9 +249,9 @@
       <div class="flex items-center justify-between">
         <div class="flex items-center space-x-2 text-sky-400 text-xs font-semibold uppercase tracking-wider">
           <span class="w-5 h-5 rounded-full bg-sky-950 border border-sky-800 flex items-center justify-center text-sky-300">3</span>
-          <span>Review Items (<span id="itemCount">0</span>)</span>
+          <span><span data-i18n="step3.title">Review Items</span> (<span id="itemCount">0</span>)</span>
         </div>
-        <button onclick="addItemRow()" class="text-xs bg-slate-800 hover:bg-slate-700 text-sky-400 px-2.5 py-1 rounded-lg border border-slate-700 font-medium">
+        <button onclick="addItemRow()" data-i18n="step3.add_item" class="text-xs bg-slate-800 hover:bg-slate-700 text-sky-400 px-2.5 py-1 rounded-lg border border-slate-700 font-medium">
           + Add Item
         </button>
       </div>
@@ -258,7 +259,7 @@
       <!-- Container Photos Summary & Cover Photo Selection -->
       <div id="reviewPhotosSummary" class="hidden bg-slate-950/70 border border-slate-800 rounded-xl p-3 space-y-2">
         <div class="flex items-center justify-between">
-          <span id="reviewPhotosTitle" class="text-xs font-semibold text-slate-300">Container Photos & Cover</span>
+          <span id="reviewPhotosTitle" class="text-xs font-semibold text-slate-300" data-i18n="step3.photos_summary.container">Container Photos & Cover</span>
           <span id="reviewPhotosMeta" class="text-[11px] text-slate-400"></span>
         </div>
         <div id="reviewPhotosList" class="flex space-x-2 overflow-x-auto pb-1 scrollbar-none">
@@ -269,7 +270,7 @@
       <div id="itemsList" class="space-y-3"></div>
 
       <button id="btnCommit" onclick="commitToHomebox()" class="w-full bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] transition text-white font-semibold py-3.5 px-4 rounded-xl shadow-lg shadow-emerald-600/20 flex items-center justify-center space-x-2">
-        <span>🚀 Save to Homebox</span>
+        <span data-i18n="step3.save_btn">🚀 Save to Homebox</span>
       </button>
     </div>
 
@@ -278,13 +279,13 @@
       <div class="w-12 h-12 bg-emerald-900/80 text-emerald-400 border border-emerald-700 rounded-full flex items-center justify-center mx-auto text-2xl">
         ✓
       </div>
-      <h3 class="text-base font-bold text-white" id="successTitle">Saved to Homebox!</h3>
+      <h3 class="text-base font-bold text-white" id="successTitle" data-i18n="success.title.default">Saved to Homebox!</h3>
       <p class="text-xs text-emerald-200/80" id="successDesc"></p>
       <div class="pt-2 flex flex-col space-y-2">
-        <a id="successLink" href="#" target="_blank" class="w-full bg-emerald-600 text-white font-medium py-2.5 rounded-xl text-sm">
+        <a id="successLink" href="#" target="_blank" data-i18n="success.open_homebox" class="w-full bg-emerald-600 text-white font-medium py-2.5 rounded-xl text-sm">
           Open in Homebox
         </a>
-        <button onclick="resetFlow()" class="w-full bg-slate-800 text-slate-300 py-2.5 rounded-xl text-sm">
+        <button onclick="resetFlow()" data-i18n="success.scan_another" class="w-full bg-slate-800 text-slate-300 py-2.5 rounded-xl text-sm">
           Scan Another Box
         </button>
       </div>
@@ -295,29 +296,34 @@
   <div id="locationScannerModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 w-full max-w-sm space-y-3 shadow-2xl">
       <div class="flex items-center justify-between">
-        <h3 class="text-sm font-bold text-white">Scan Location QR / Barcode</h3>
+        <h3 class="text-sm font-bold text-white" data-i18n="scanner.title">Scan Location QR / Barcode</h3>
         <button type="button" onclick="closeLocationScanner()" class="text-slate-400 hover:text-white text-lg leading-none px-1">&times;</button>
       </div>
       <div id="locationQrReader" class="w-full rounded-xl overflow-hidden bg-slate-950 min-h-[240px]"></div>
       <p id="locationScannerError" class="hidden text-xs text-amber-400 bg-amber-950/50 border border-amber-800/70 rounded-lg p-2.5"></p>
-      <p class="text-[11px] text-slate-400 text-center">Point at a Homebox location QR code, asset ID barcode, or location label.</p>
-      <button type="button" onclick="closeLocationScanner()" class="w-full bg-slate-800 hover:bg-slate-700 text-slate-200 py-2 rounded-xl text-xs font-medium">Cancel</button>
+      <p class="text-[11px] text-slate-400 text-center" data-i18n="scanner.hint">Point at a Homebox location QR code, asset ID barcode, or location label.</p>
+      <button type="button" onclick="closeLocationScanner()" data-i18n="common.cancel" class="w-full bg-slate-800 hover:bg-slate-700 text-slate-200 py-2 rounded-xl text-xs font-medium">Cancel</button>
     </div>
   </div>
 
   <!-- Settings Modal -->
   <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 w-full max-w-sm space-y-4 shadow-2xl">
-      <h3 class="text-sm font-bold text-white">Settings</h3>
+      <h3 class="text-sm font-bold text-white" data-i18n="settings.title">Settings</h3>
       <div class="space-y-2">
-        <label for="languageSelect" class="block text-xs font-medium text-slate-400">AI output language</label>
+        <label for="uiLanguageSelect" class="block text-xs font-medium text-slate-400" data-i18n="settings.ui_language_label">Interface language</label>
+        <select id="uiLanguageSelect" onchange="handleUiLanguageSelectChanged()" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-sky-500"></select>
+        <p id="uiLanguageNotice" class="hidden text-[10px] text-amber-400/90" data-i18n="settings.ui_language_unverified">AI-generated initial translation — native-speaker review welcome.</p>
+      </div>
+      <div class="space-y-2">
+        <label for="languageSelect" class="block text-xs font-medium text-slate-400" data-i18n="settings.ai_language_label">AI output language</label>
         <select id="languageSelect" onchange="handleLanguageSelectChanged()" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-sky-500"></select>
-        <input type="text" id="languageCustom" maxlength="40" placeholder="e.g. Swiss German" class="hidden w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-sky-500">
-        <p class="text-[10px] text-slate-500">Item names, descriptions and suggested categories are written in this language. Existing Homebox categories are never translated.</p>
+        <input type="text" id="languageCustom" maxlength="40" placeholder="e.g. Swiss German" data-i18n-placeholder="settings.ai_language_custom_placeholder" class="hidden w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-sky-500">
+        <p class="text-[10px] text-slate-500" data-i18n="settings.ai_language_hint">Item names, descriptions and suggested categories are written in this language. Existing Homebox categories are never translated.</p>
       </div>
       <div class="flex items-center space-x-2 pt-2">
-        <button onclick="closeSettingsModal()" class="flex-1 bg-slate-800 text-slate-300 py-2 rounded-xl text-xs font-medium">Cancel</button>
-        <button onclick="saveSettings()" class="flex-1 bg-sky-600 text-white py-2 rounded-xl text-xs font-semibold">Save</button>
+        <button onclick="closeSettingsModal()" data-i18n="common.cancel" class="flex-1 bg-slate-800 text-slate-300 py-2 rounded-xl text-xs font-medium">Cancel</button>
+        <button id="btnSaveSettings" onclick="saveSettings()" data-i18n="common.save" class="flex-1 bg-sky-600 text-white py-2 rounded-xl text-xs font-semibold">Save</button>
       </div>
     </div>
   </div>
@@ -325,25 +331,89 @@
   <!-- Quick Category Creation Modal -->
   <div id="newCategoryModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 w-full max-w-sm space-y-4 shadow-2xl">
-      <h3 class="text-sm font-bold text-white">Create New Entity Type</h3>
+      <h3 class="text-sm font-bold text-white" data-i18n="category_modal.title">Create New Entity Type</h3>
       <div>
-        <label class="block text-xs font-medium text-slate-400 mb-1">Category Name</label>
-        <input type="text" id="modalCategoryName" placeholder="e.g. Tools, Canned Food, Beverages" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-sky-500">
+        <label class="block text-xs font-medium text-slate-400 mb-1" data-i18n="category_modal.label">Category Name</label>
+        <input type="text" id="modalCategoryName" placeholder="e.g. Tools, Canned Food, Beverages" data-i18n-placeholder="category_modal.placeholder" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-sky-500">
       </div>
       <div class="flex items-center space-x-2 pt-2">
-        <button onclick="closeNewCategoryModal()" class="flex-1 bg-slate-800 text-slate-300 py-2 rounded-xl text-xs font-medium">Cancel</button>
-        <button onclick="submitNewCategory()" class="flex-1 bg-sky-600 text-white py-2 rounded-xl text-xs font-semibold">Create</button>
+        <button onclick="closeNewCategoryModal()" data-i18n="common.cancel" class="flex-1 bg-slate-800 text-slate-300 py-2 rounded-xl text-xs font-medium">Cancel</button>
+        <button id="btnCreateCategory" onclick="submitNewCategory()" data-i18n="category_modal.create" class="flex-1 bg-sky-600 text-white py-2 rounded-xl text-xs font-semibold">Create</button>
       </div>
     </div>
   </div>
 
   <script>
     const { escapeHtml, formatProviderDisplayName, formatLanguageLabel, extractUUIDFromCode, filterLocations: filterLocationsList } = window.AppHelpers;
+    const { createTranslator, detectPreferredLocale } = window.AppI18n;
+
+    const UI_LOCALE_STORAGE_KEY = 'uiLanguage';
+    let i18nFallbackMessages = {};
+    let i18nMessages = {};
+    let t = createTranslator(i18nMessages, i18nFallbackMessages);
+
+    function getSavedUiLocale() {
+      try { return localStorage.getItem(UI_LOCALE_STORAGE_KEY) || ''; } catch (e) { return ''; }
+    }
+
+    async function fetchLocaleMessages(code) {
+      try {
+        const res = await fetch(`/i18n/${encodeURIComponent(code)}.json`);
+        if (!res.ok) return null;
+        return await res.json();
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function applyTranslations() {
+      document.documentElement.lang = appState.uiLocale || 'en';
+      document.title = t('app.title');
+      document.querySelectorAll('[data-i18n]').forEach((el) => {
+        el.textContent = t(el.dataset.i18n);
+      });
+      document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
+        el.placeholder = t(el.dataset.i18nPlaceholder);
+      });
+      document.querySelectorAll('[data-i18n-title]').forEach((el) => {
+        el.title = t(el.dataset.i18nTitle);
+      });
+      document.querySelectorAll('[data-i18n-aria-label]').forEach((el) => {
+        el.setAttribute('aria-label', t(el.dataset.i18nAriaLabel));
+      });
+      setMode(appState.mode);
+    }
+
+    async function setUiLocale(prefCode) {
+      const avail = (appState.uiLocales && appState.uiLocales.length > 0)
+        ? appState.uiLocales.map((l) => l.code)
+        : ['en'];
+      let resolved = (prefCode || '').trim().toLowerCase();
+      if (!resolved || !avail.includes(resolved)) {
+        const browserLangs = (navigator.languages && navigator.languages.length > 0)
+          ? navigator.languages
+          : [navigator.language || 'en'];
+        resolved = detectPreferredLocale(browserLangs, avail);
+      }
+      if (!i18nFallbackMessages || Object.keys(i18nFallbackMessages).length === 0) {
+        i18nFallbackMessages = (await fetchLocaleMessages('en')) || {};
+      }
+      if (resolved === 'en') {
+        i18nMessages = i18nFallbackMessages;
+      } else {
+        i18nMessages = (await fetchLocaleMessages(resolved)) || i18nFallbackMessages;
+      }
+      appState.uiLocale = resolved;
+      t = createTranslator(i18nMessages, i18nFallbackMessages);
+      applyTranslations();
+    }
 
     let appState = {
       mode: 'new', // 'new', 'update', or 'add'
       locations: [],
       languages: [],
+      uiLocales: [],
+      uiLocale: 'en',
       defaultLanguage: '',
       language: '',
       locationTypes: [],
@@ -367,19 +437,17 @@
       const name = getProviderDisplayName();
       const scanBtnText = document.getElementById('btnScanText');
       if (scanBtnText) {
-        if (appState.mode === 'add') {
-          scanBtnText.innerText = `✨ Scan Items with ${name}`;
-        } else {
-          scanBtnText.innerText = `✨ Scan with ${name}`;
-        }
+        scanBtnText.innerText = appState.mode === 'add'
+          ? t('step2.scan_items_btn', { provider: name })
+          : t('step2.scan_btn', { provider: name });
       }
       const scanStatus = document.getElementById('scanStatusText');
       if (scanStatus) {
-        scanStatus.innerText = `${name} is analyzing photos...`;
+        scanStatus.innerText = t('step2.analyzing', { provider: name });
       }
       const recBannerText = document.getElementById('recCategoriesProviderText');
       if (recBannerText) {
-        recBannerText.innerText = `${name} detected items that might deserve their own category:`;
+        recBannerText.innerText = t('rec_cats.subtitle', { provider: name });
       }
     }
 
@@ -411,16 +479,14 @@
       if (mode === 'new') {
         document.getElementById('newContainerFields').classList.remove('hidden');
         document.getElementById('updateContainerFields').classList.add('hidden');
-        document.getElementById('step1Title').innerText = 'Destination & Container';
+        document.getElementById('step1Title').innerText = t('step1.title.new');
         document.getElementById('existingPhotosSection').classList.add('hidden');
-        if (emptyCameraTitle) emptyCameraTitle.innerText = 'Take Photo';
-        if (emptyCameraSub) emptyCameraSub.innerText = 'Open phone camera';
-        if (emptyUploadTitle) emptyUploadTitle.innerText = 'Upload Photos';
-        if (emptyUploadSub) emptyUploadSub.innerText = 'From phone library';
-        if (emptyTitle) emptyTitle.innerText = 'Tap to Take Photo';
-        if (emptySub) emptySub.innerText = 'Add multiple angles for dense boxes';
-        if (trayHeading) trayHeading.innerText = 'New Photos / Angles:';
-        if (traySub) traySub.innerText = 'Tap ⭐ to make Primary Cover';
+        if (emptyCameraTitle) emptyCameraTitle.innerText = t('step2.take_photo');
+        if (emptyCameraSub) emptyCameraSub.innerText = t('step2.open_camera');
+        if (emptyUploadTitle) emptyUploadTitle.innerText = t('step2.upload_photos');
+        if (emptyUploadSub) emptyUploadSub.innerText = t('step2.from_library');
+        if (trayHeading) trayHeading.innerText = t('step2.tray_heading.container');
+        if (traySub) traySub.innerText = t('step2.tray_sub.container');
         appState.existingAttachments = [];
         if (appState.photos.length > 0) {
           appState.primaryPhotoRef = 'new:0';
@@ -430,30 +496,26 @@
       } else if (mode === 'update') {
         document.getElementById('newContainerFields').classList.add('hidden');
         document.getElementById('updateContainerFields').classList.remove('hidden');
-        document.getElementById('step1Title').innerText = 'Select Existing Container';
-        if (existingContainerLabel) existingContainerLabel.innerText = 'Select Container to Re-Inventory';
-        if (emptyCameraTitle) emptyCameraTitle.innerText = 'Take Photo';
-        if (emptyCameraSub) emptyCameraSub.innerText = 'Open phone camera';
-        if (emptyUploadTitle) emptyUploadTitle.innerText = 'Upload Photos';
-        if (emptyUploadSub) emptyUploadSub.innerText = 'From phone library';
-        if (emptyTitle) emptyTitle.innerText = 'Tap to Take Photo';
-        if (emptySub) emptySub.innerText = 'Add multiple angles for dense boxes';
-        if (trayHeading) trayHeading.innerText = 'New Photos / Angles:';
-        if (traySub) traySub.innerText = 'Tap ⭐ to make Primary Cover';
+        document.getElementById('step1Title').innerText = t('step1.title.update');
+        if (existingContainerLabel) existingContainerLabel.innerText = t('step1.existing_label.update');
+        if (emptyCameraTitle) emptyCameraTitle.innerText = t('step2.take_photo');
+        if (emptyCameraSub) emptyCameraSub.innerText = t('step2.open_camera');
+        if (emptyUploadTitle) emptyUploadTitle.innerText = t('step2.upload_photos');
+        if (emptyUploadSub) emptyUploadSub.innerText = t('step2.from_library');
+        if (trayHeading) trayHeading.innerText = t('step2.tray_heading.container');
+        if (traySub) traySub.innerText = t('step2.tray_sub.container');
         handleExistingContainerChanged();
       } else if (mode === 'add') {
         document.getElementById('newContainerFields').classList.add('hidden');
         document.getElementById('updateContainerFields').classList.remove('hidden');
-        document.getElementById('step1Title').innerText = 'Target Container (Add Items)';
-        if (existingContainerLabel) existingContainerLabel.innerText = 'Select Container to Add Into';
-        if (emptyCameraTitle) emptyCameraTitle.innerText = 'Take Item Photo';
-        if (emptyCameraSub) emptyCameraSub.innerText = 'Use phone camera';
-        if (emptyUploadTitle) emptyUploadTitle.innerText = 'Upload Item Photos';
-        if (emptyUploadSub) emptyUploadSub.innerText = 'From phone library';
-        if (emptyTitle) emptyTitle.innerText = 'Tap to Take Photo of Items';
-        if (emptySub) emptySub.innerText = 'Photos will attach directly to added items';
-        if (trayHeading) trayHeading.innerText = 'Item Photos:';
-        if (traySub) traySub.innerText = 'Will attach directly to added items';
+        document.getElementById('step1Title').innerText = t('step1.title.add');
+        if (existingContainerLabel) existingContainerLabel.innerText = t('step1.existing_label.add');
+        if (emptyCameraTitle) emptyCameraTitle.innerText = t('step2.take_item_photo');
+        if (emptyCameraSub) emptyCameraSub.innerText = t('step2.use_camera');
+        if (emptyUploadTitle) emptyUploadTitle.innerText = t('step2.upload_item_photos');
+        if (emptyUploadSub) emptyUploadSub.innerText = t('step2.from_library');
+        if (trayHeading) trayHeading.innerText = t('step2.tray_heading.add');
+        if (traySub) traySub.innerText = t('step2.tray_sub.add');
         document.getElementById('existingPhotosSection').classList.add('hidden');
         appState.existingAttachments = [];
         appState.primaryPhotoRef = null;
@@ -478,8 +540,10 @@
           appState.aiModel = data.ai_model;
         }
         appState.languages = data.languages || [];
+        appState.uiLocales = data.ui_locales || [];
         appState.defaultLanguage = data.default_language || '';
         appState.language = getSavedLanguage();
+        await setUiLocale(getSavedUiLocale());
         updateProviderLabels();
 
         // Refresh searchable location pickers
@@ -491,7 +555,7 @@
           `<option value="${escapeHtml(t.id)}" ${t.name.toLowerCase() === 'box' ? 'selected' : ''}>${escapeHtml(t.name)}</option>`
         ).join('');
       } catch (err) {
-        alert('Failed to connect to Homebox API: ' + err.message);
+        alert(t('alert.bootstrap_failed', { error: err.message }));
       }
     }
 
@@ -577,10 +641,10 @@
 
       let html = '';
       if (m.allowEmpty && !query.trim()) {
-        html += `<button type="button" data-loc-id="" onmousedown="selectLocation('${which}', '')" class="w-full text-left px-3 py-2 text-xs text-slate-400 hover:bg-slate-700/70 transition">${escapeHtml(m.emptyLabel)}</button>`;
+        html += `<button type="button" data-loc-id="" onmousedown="selectLocation('${which}', '')" class="w-full text-left px-3 py-2 text-xs text-slate-400 hover:bg-slate-700/70 transition">${escapeHtml(t('picker.no_parent'))}</button>`;
       }
       if (visible.length === 0) {
-        html += `<div class="px-3 py-2.5 text-xs text-slate-500">No matching locations</div>`;
+        html += `<div class="px-3 py-2.5 text-xs text-slate-500">${escapeHtml(t('picker.no_matches'))}</div>`;
       } else {
         visible.forEach((loc, idx) => {
           const isSel = loc.id === selectedId;
@@ -591,7 +655,7 @@
           html += `<button type="button" data-loc-id="${escapeHtml(loc.id)}" data-idx="${idx}" onmousedown="selectLocation('${which}', '${escapeHtml(loc.id)}')" class="w-full text-left px-3 py-2 text-xs truncate transition ${cls}">${escapeHtml(loc.displayName)}</button>`;
         });
         if (matches.length > MAX_LOCATION_RESULTS) {
-          html += `<div class="px-3 py-1.5 text-[10px] text-slate-400 bg-slate-900/60">Showing ${MAX_LOCATION_RESULTS} of ${matches.length} locations — keep typing to narrow</div>`;
+          html += `<div class="px-3 py-1.5 text-[10px] text-slate-400 bg-slate-900/60">${escapeHtml(t('picker.showing_subset', { shown: MAX_LOCATION_RESULTS, total: matches.length }))}</div>`;
         }
       }
       dd.innerHTML = html;
@@ -722,7 +786,7 @@
         const byId = locs.find(l => l.id.toLowerCase() === uuid);
         if (byId) {
           selectLocation(which, byId.id);
-          setPickerStatus(which, `Selected: ${byId.displayName}`, 'ok');
+          setPickerStatus(which, t('picker.status.selected', { name: byId.displayName }), 'ok');
           return;
         }
       }
@@ -732,13 +796,13 @@
       const exactFull = locs.filter(l => (l.displayName || '').toLowerCase() === lower);
       if (exactFull.length === 1) {
         selectLocation(which, exactFull[0].id);
-        setPickerStatus(which, `Selected: ${exactFull[0].displayName}`, 'ok');
+        setPickerStatus(which, t('picker.status.selected', { name: exactFull[0].displayName }), 'ok');
         return;
       }
       const exactName = locs.filter(l => (l.name || '').toLowerCase() === lower);
       if (exactName.length === 1) {
         selectLocation(which, exactName[0].id);
-        setPickerStatus(which, `Selected: ${exactName[0].displayName}`, 'ok');
+        setPickerStatus(which, t('picker.status.selected', { name: exactName[0].displayName }), 'ok');
         return;
       }
 
@@ -752,7 +816,7 @@
             .filter(Boolean);
           if (apiMatches.length === 1) {
             selectLocation(which, apiMatches[0].id);
-            setPickerStatus(which, `Selected via Asset ID: ${apiMatches[0].displayName}`, 'ok');
+            setPickerStatus(which, t('picker.status.selected_asset', { name: apiMatches[0].displayName }), 'ok');
             return;
           }
           if (apiMatches.length > 1) {
@@ -760,7 +824,7 @@
             input.value = apiMatches[0].name;
             updatePickerClearButton(which);
             openLocationDropdown(which);
-            setPickerStatus(which, `Multiple locations matched "${text}" — please choose one.`, 'warn');
+            setPickerStatus(which, t('picker.status.multiple_asset', { code: text }), 'warn');
             return;
           }
         }
@@ -770,7 +834,7 @@
       const filtered = filterLocations(text);
       if (filtered.length === 1) {
         selectLocation(which, filtered[0].id);
-        setPickerStatus(which, `Selected: ${filtered[0].displayName}`, 'ok');
+        setPickerStatus(which, t('picker.status.selected', { name: filtered[0].displayName }), 'ok');
         return;
       }
       const input = document.getElementById(locationPickerMeta[which].inputId);
@@ -779,9 +843,9 @@
       renderLocationDropdown(which);
       document.getElementById(locationPickerMeta[which].dropdownId).classList.remove('hidden');
       if (filtered.length > 1) {
-        setPickerStatus(which, `${filtered.length} locations match "${text}" — tap one to select.`, 'warn');
+        setPickerStatus(which, t('picker.status.multiple_matches', { count: filtered.length, code: text }), 'warn');
       } else {
-        setPickerStatus(which, `No location found for "${text}".`, 'error');
+        setPickerStatus(which, t('picker.status.not_found', { code: text }), 'error');
       }
     }
 
@@ -795,12 +859,12 @@
       modal.classList.remove('hidden');
 
       if (!window.isSecureContext && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
-        errEl.textContent = 'Camera scanning requires HTTPS (or localhost). You can still type or use a hardware barcode scanner in the search box.';
+        errEl.textContent = t('scanner.https_required');
         errEl.classList.remove('hidden');
         return;
       }
       if (typeof Html5Qrcode === 'undefined') {
-        errEl.textContent = 'Scanner library is still loading — please try again in a moment.';
+        errEl.textContent = t('scanner.loading');
         errEl.classList.remove('hidden');
         return;
       }
@@ -820,7 +884,7 @@
           () => {}
         );
       } catch (err) {
-        errEl.textContent = 'Could not start camera: ' + (err && err.message ? err.message : String(err));
+        errEl.textContent = t('scanner.camera_error', { error: err && err.message ? err.message : String(err) });
         errEl.classList.remove('hidden');
       }
     }
@@ -851,7 +915,7 @@
         renderReviewPhotosSummary();
         return;
       }
-      preview.innerText = 'Loading recorded items & photos...';
+      preview.innerText = t('step1.loading_items');
       preview.classList.remove('hidden');
       try {
         const res = await fetch(`/api/container-items/${containerId}`);
@@ -863,10 +927,10 @@
           appState.existingAttachments = [];
           appState.primaryPhotoRef = null;
           if (appState.existingItemsInContainer.length === 0) {
-            preview.innerText = 'Container currently has no recorded items.';
+            preview.innerText = t('step1.container_empty');
           } else {
             const names = appState.existingItemsInContainer.map(i => `${i.name} (x${i.quantity})`).join(', ');
-            preview.innerText = `Currently contains (${appState.existingItemsInContainer.length}): ${names}`;
+            preview.innerText = t('step1.container_contains', { count: appState.existingItemsInContainer.length, items: names });
           }
           document.getElementById('existingPhotosSection').classList.add('hidden');
           renderPhotosTray();
@@ -887,17 +951,17 @@
         }
 
         if (appState.existingItemsInContainer.length === 0) {
-          preview.innerText = 'Container currently has no recorded items.';
+          preview.innerText = t('step1.container_empty');
         } else {
           const names = appState.existingItemsInContainer.map(i => `${i.name} (x${i.quantity})`).join(', ');
-          preview.innerText = `Currently contains (${appState.existingItemsInContainer.length}): ${names}`;
+          preview.innerText = t('step1.container_contains', { count: appState.existingItemsInContainer.length, items: names });
         }
 
         renderExistingPhotosTray();
         renderPhotosTray();
         renderReviewPhotosSummary();
       } catch (err) {
-        preview.innerText = 'Failed to load container data: ' + err.message;
+        preview.innerText = t('step1.load_failed', { error: err.message });
       }
     }
 
@@ -954,22 +1018,22 @@
         if (isDelete) {
           coverBadge = '';
         } else if (isPrimary) {
-          coverBadge = '<div class="absolute top-1 left-1 bg-amber-400 text-slate-950 font-extrabold text-[9px] px-1.5 py-0.5 rounded shadow">⭐ Cover</div>';
+          coverBadge = `<div class="absolute top-1 left-1 bg-amber-400 text-slate-950 font-extrabold text-[9px] px-1.5 py-0.5 rounded shadow">${escapeHtml(t('step2.cover_primary'))}</div>`;
         } else {
-          coverBadge = `<button type="button" onclick="setPrimaryPhoto('existing:${att.id}')" class="absolute top-1 left-1 bg-black/70 hover:bg-black/90 text-amber-300 text-[9px] px-1 py-0.5 rounded border border-amber-500/30">☆ Cover</button>`;
+          coverBadge = `<button type="button" onclick="setPrimaryPhoto('existing:${att.id}')" class="absolute top-1 left-1 bg-black/70 hover:bg-black/90 text-amber-300 text-[9px] px-1 py-0.5 rounded border border-amber-500/30">${escapeHtml(t('step2.cover_set'))}</button>`;
         }
 
         let deleteOverlay = isDelete ? `
           <div class="absolute inset-0 bg-rose-950/85 backdrop-blur-[1px] flex flex-col items-center justify-center text-center p-1 z-10">
-            <span class="text-rose-300 font-bold text-[10px] uppercase">Will Delete</span>
-            <button type="button" onclick="toggleExistingPhotoAction('${att.id}', 'keep')" class="mt-1 px-2 py-0.5 bg-slate-800 text-sky-300 text-[10px] font-semibold rounded border border-slate-700">Undo</button>
+            <span class="text-rose-300 font-bold text-[10px] uppercase">${escapeHtml(t('step2.will_delete'))}</span>
+            <button type="button" onclick="toggleExistingPhotoAction('${att.id}', 'keep')" class="mt-1 px-2 py-0.5 bg-slate-800 text-sky-300 text-[10px] font-semibold rounded border border-slate-700">${escapeHtml(t('step2.undo'))}</button>
           </div>
         ` : '';
 
         let bottomAction = !isDelete ? `
           <div class="p-1 bg-slate-900/90 border-t border-slate-800 flex items-center justify-between">
-            <span class="text-[9px] text-slate-400 truncate max-w-[45px]">Existing</span>
-            <button type="button" onclick="toggleExistingPhotoAction('${att.id}', 'delete')" title="Delete from Homebox on save" class="text-[10px] text-slate-400 hover:text-rose-400 px-1 py-0.5 rounded hover:bg-rose-950/40">
+            <span class="text-[9px] text-slate-400 truncate max-w-[45px]">${escapeHtml(t('step2.existing'))}</span>
+            <button type="button" onclick="toggleExistingPhotoAction('${att.id}', 'delete')" title="${escapeHtml(t('step2.delete_on_save'))}" class="text-[10px] text-slate-400 hover:text-rose-400 px-1 py-0.5 rounded hover:bg-rose-950/40">
               🗑️
             </button>
           </div>
@@ -1066,8 +1130,8 @@
         for (let i = 0; i < files.length; i++) {
           const file = files[i];
           document.getElementById('scanStatusText').innerText = files.length > 1
-            ? `Optimizing photo ${i + 1} of ${files.length}...`
-            : 'Optimizing photo...';
+            ? t('step2.optimizing_many', { current: i + 1, total: files.length })
+            : t('step2.optimizing_one');
 
           const compressed = await compressImage(file, 1600, 0.85);
           appState.photos.push(compressed);
@@ -1094,7 +1158,7 @@
         if (appState.photos.length === 0) {
           document.getElementById('emptyCaptureArea').classList.remove('hidden');
         }
-        alert('Failed to process image: ' + err.message);
+        alert(t('alert.image_process_failed', { error: err.message }));
       } finally {
         const cam = document.getElementById('cameraInput');
         if (cam) cam.value = '';
@@ -1154,11 +1218,11 @@
 
         let coverBadge = '';
         if (appState.mode === 'add') {
-          coverBadge = `<div class="absolute top-1 left-1 bg-sky-950/90 text-sky-300 font-bold text-[9px] px-1.5 py-0.5 rounded border border-sky-800">Photo ${idx + 1}</div>`;
+          coverBadge = `<div class="absolute top-1 left-1 bg-sky-950/90 text-sky-300 font-bold text-[9px] px-1.5 py-0.5 rounded border border-sky-800">${escapeHtml(t('step2.photo_num', { num: idx + 1 }))}</div>`;
         } else if (isPrimary) {
-          coverBadge = '<div class="absolute top-1 left-1 bg-amber-400 text-slate-950 font-extrabold text-[9px] px-1.5 py-0.5 rounded shadow">⭐ Cover</div>';
+          coverBadge = `<div class="absolute top-1 left-1 bg-amber-400 text-slate-950 font-extrabold text-[9px] px-1.5 py-0.5 rounded shadow">${escapeHtml(t('step2.cover_primary'))}</div>`;
         } else {
-          coverBadge = `<button type="button" onclick="setPrimaryPhoto('new:${idx}')" class="absolute top-1 left-1 bg-black/70 hover:bg-black/90 text-amber-300 text-[9px] px-1 py-0.5 rounded border border-amber-500/30">☆ Cover</button>`;
+          coverBadge = `<button type="button" onclick="setPrimaryPhoto('new:${idx}')" class="absolute top-1 left-1 bg-black/70 hover:bg-black/90 text-amber-300 text-[9px] px-1 py-0.5 rounded border border-amber-500/30">${escapeHtml(t('step2.cover_set'))}</button>`;
         }
 
         card.innerHTML = `
@@ -1169,11 +1233,11 @@
               ✕
             </button>
             <div class="absolute bottom-1 right-1 bg-black/70 text-[9px] px-1 py-0.2 rounded text-sky-300 font-medium">
-              ${appState.mode === 'add' ? 'Item Photo' : `Angle ${idx + 1}`}
+              ${escapeHtml(appState.mode === 'add' ? t('step2.item_photo') : t('step2.angle_num', { num: idx + 1 }))}
             </div>
           </div>
           <div class="p-1 bg-slate-900 text-center text-[9px] text-slate-400 truncate">
-            ${appState.mode === 'add' ? `Photo #${idx + 1}` : 'New Upload'}
+            ${escapeHtml(appState.mode === 'add' ? t('step2.photo_hash', { num: idx + 1 }) : t('step2.new_upload'))}
           </div>
         `;
         list.appendChild(card);
@@ -1183,11 +1247,11 @@
         const addCard = document.createElement('div');
         addCard.className = 'flex-shrink-0 w-24 h-[104px] rounded-xl border border-dashed border-slate-700 bg-slate-950/40 flex flex-col items-center justify-center p-1.5 space-y-1.5';
         addCard.innerHTML = `
-          <button type="button" onclick="triggerCamera()" title="Take another photo" class="w-full py-1.5 px-1 rounded-lg bg-slate-800/90 hover:bg-slate-700 active:bg-slate-600 text-sky-400 text-[10px] font-semibold flex items-center justify-center space-x-1 border border-slate-700 transition">
-            <span>📷 Camera</span>
+          <button type="button" onclick="triggerCamera()" title="${escapeHtml(t('step2.camera_tooltip'))}" class="w-full py-1.5 px-1 rounded-lg bg-slate-800/90 hover:bg-slate-700 active:bg-slate-600 text-sky-400 text-[10px] font-semibold flex items-center justify-center space-x-1 border border-slate-700 transition">
+            <span>${escapeHtml(t('step2.camera'))}</span>
           </button>
-          <button type="button" onclick="triggerUpload()" title="Upload from photo library" class="w-full py-1.5 px-1 rounded-lg bg-slate-800/90 hover:bg-slate-700 active:bg-slate-600 text-indigo-400 text-[10px] font-semibold flex items-center justify-center space-x-1 border border-slate-700 transition">
-            <span>🖼️ Upload</span>
+          <button type="button" onclick="triggerUpload()" title="${escapeHtml(t('step2.upload_tooltip'))}" class="w-full py-1.5 px-1 rounded-lg bg-slate-800/90 hover:bg-slate-700 active:bg-slate-600 text-indigo-400 text-[10px] font-semibold flex items-center justify-center space-x-1 border border-slate-700 transition">
+            <span>${escapeHtml(t('step2.upload'))}</span>
           </button>
         `;
         list.appendChild(addCard);
@@ -1205,8 +1269,8 @@
         }
         container.classList.remove('hidden');
         const titleEl = document.getElementById('reviewPhotosTitle');
-        if (titleEl) titleEl.innerText = 'Uploaded Item Photos';
-        document.getElementById('reviewPhotosMeta').innerText = `${appState.photos.length} photo(s)`;
+        if (titleEl) titleEl.innerText = t('step3.photos_summary.add');
+        document.getElementById('reviewPhotosMeta').innerText = t('step3.photos_count', { count: appState.photos.length });
 
         const list = document.getElementById('reviewPhotosList');
         list.innerHTML = '';
@@ -1216,10 +1280,10 @@
           card.innerHTML = `
             <div class="relative w-full h-16 bg-slate-950">
               <img src="${p.dataUrl}" class="w-full h-full object-cover">
-              <div class="absolute top-0.5 left-0.5 bg-sky-950/90 text-sky-300 font-bold text-[8px] px-1 py-0.2 rounded border border-sky-800">Photo ${idx + 1}</div>
+              <div class="absolute top-0.5 left-0.5 bg-sky-950/90 text-sky-300 font-bold text-[8px] px-1 py-0.2 rounded border border-sky-800">${escapeHtml(t('step2.photo_num', { num: idx + 1 }))}</div>
             </div>
             <div class="p-0.5 bg-slate-900 text-center text-[8px] text-slate-400">
-              Attached
+              ${escapeHtml(t('step3.attached'))}
             </div>
           `;
           list.appendChild(card);
@@ -1228,7 +1292,7 @@
       }
 
       const titleEl = document.getElementById('reviewPhotosTitle');
-      if (titleEl) titleEl.innerText = 'Container Photos & Cover';
+      if (titleEl) titleEl.innerText = t('step3.photos_summary.container');
 
       const keptExisting = appState.existingAttachments.filter(a => a.action !== 'delete');
       const deletedExisting = appState.existingAttachments.filter(a => a.action === 'delete');
@@ -1241,9 +1305,9 @@
       container.classList.remove('hidden');
 
       let metaParts = [];
-      if (newCount > 0) metaParts.push(`${newCount} new`);
-      if (keptExisting.length > 0) metaParts.push(`${keptExisting.length} kept`);
-      if (deletedExisting.length > 0) metaParts.push(`${deletedExisting.length} to delete`);
+      if (newCount > 0) metaParts.push(t('step3.meta.new', { count: newCount }));
+      if (keptExisting.length > 0) metaParts.push(t('step3.meta.kept', { count: keptExisting.length }));
+      if (deletedExisting.length > 0) metaParts.push(t('step3.meta.delete', { count: deletedExisting.length }));
       document.getElementById('reviewPhotosMeta').innerText = metaParts.join(' • ');
 
       const list = document.getElementById('reviewPhotosList');
@@ -1307,7 +1371,7 @@
       document.getElementById('photosTray').classList.add('hidden');
       document.getElementById('scanningIndicator').classList.remove('hidden');
       const providerName = getProviderDisplayName();
-      document.getElementById('scanStatusText').innerText = `${providerName} is synthesizing ${appState.photos.length} angle(s)...`;
+      document.getElementById('scanStatusText').innerText = t('step2.synthesizing', { provider: providerName, count: appState.photos.length });
 
       const formData = new FormData();
       appState.photos.forEach(p => {
@@ -1376,9 +1440,9 @@
         document.getElementById('scanningIndicator').classList.add('hidden');
         document.getElementById('photosTray').classList.remove('hidden');
         if (err.name === 'AbortError') {
-          alert('Scan timed out. Please try again.');
+          alert(t('alert.scan_timeout'));
         } else {
-          alert('AI scan failed: ' + err.message);
+          alert(t('alert.scan_failed', { error: err.message }));
         }
       }
     }
@@ -1396,7 +1460,7 @@
       recCats.forEach(catName => {
         const btn = document.createElement('button');
         btn.className = 'text-xs bg-indigo-900/90 hover:bg-indigo-800 text-indigo-200 border border-indigo-700 px-3 py-1.5 rounded-lg flex items-center space-x-1.5 transition';
-        btn.innerHTML = `<span>+ Create <strong>"${escapeHtml(catName)}"</strong></span>`;
+        btn.innerHTML = `<span>${escapeHtml(t('rec_cats.create_btn', { name: catName }))}</span>`;
         btn.onclick = () => createQuickCategory(catName, btn);
         list.appendChild(btn);
       });
@@ -1404,14 +1468,14 @@
 
     async function createQuickCategory(catName, triggerBtn) {
       triggerBtn.disabled = true;
-      triggerBtn.innerText = 'Creating...';
+      triggerBtn.innerText = t('rec_cats.creating');
       try {
         const res = await fetch('/api/entity-types', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ name: catName, isLocation: false })
         });
-        if (!res.ok) throw new Error('Failed to create category');
+        if (!res.ok) throw new Error(t('alert.create_category_failed'));
         const newType = await res.json();
         appState.itemTypes.push(newType);
 
@@ -1432,11 +1496,11 @@
         });
 
         triggerBtn.className = 'text-xs bg-emerald-950 text-emerald-400 border border-emerald-800 px-3 py-1.5 rounded-lg font-medium';
-        triggerBtn.innerText = `✓ Created "${catName}"`;
+        triggerBtn.innerText = t('rec_cats.created', { name: catName });
       } catch (err) {
         alert(err.message);
         triggerBtn.disabled = false;
-        triggerBtn.innerText = `+ Create "${catName}"`;
+        triggerBtn.innerText = t('rec_cats.create_btn', { name: catName });
       }
     }
 
@@ -1463,7 +1527,7 @@
       if (missingItems && missingItems.length > 0) {
         const divider = document.createElement('div');
         divider.className = 'pt-2 pb-1 text-xs text-amber-400 font-semibold flex items-center space-x-1';
-        divider.innerHTML = `<span>⚠️ Items not spotted in new photo(s) (${missingItems.length}):</span>`;
+        divider.innerHTML = `<span>${escapeHtml(t('step3.missing_divider', { count: missingItems.length }))}</span>`;
         container.appendChild(divider);
 
         missingItems.forEach(item => {
@@ -1492,12 +1556,12 @@
       let cardBg = 'bg-slate-950/70 border-slate-800';
 
       if (status === 'matched') {
-        statusBadge = '<span class="text-[10px] bg-sky-950 text-sky-400 border border-sky-800 px-1.5 py-0.5 rounded font-bold">MATCHED</span>';
+        statusBadge = `<span class="text-[10px] bg-sky-950 text-sky-400 border border-sky-800 px-1.5 py-0.5 rounded font-bold">${escapeHtml(t('step3.badge.matched'))}</span>`;
       } else if (status === 'missing') {
-        statusBadge = '<span class="text-[10px] bg-amber-950 text-amber-400 border border-amber-800 px-1.5 py-0.5 rounded font-bold">NOT SEEN</span>';
+        statusBadge = `<span class="text-[10px] bg-amber-950 text-amber-400 border border-amber-800 px-1.5 py-0.5 rounded font-bold">${escapeHtml(t('step3.badge.missing'))}</span>`;
         cardBg = 'bg-amber-950/20 border-amber-800/40';
       } else if (status === 'new') {
-        statusBadge = '<span class="text-[10px] bg-emerald-950 text-emerald-400 border border-emerald-800 px-1.5 py-0.5 rounded font-bold">NEW</span>';
+        statusBadge = `<span class="text-[10px] bg-emerald-950 text-emerald-400 border border-emerald-800 px-1.5 py-0.5 rounded font-bold">${escapeHtml(t('step3.badge.new'))}</span>`;
       }
 
       const div = document.createElement('div');
@@ -1514,10 +1578,10 @@
       if (status === 'missing') {
         actionControl = `
           <div class="flex items-center justify-between pt-1 border-t border-slate-800/80 text-xs">
-            <span class="text-slate-400 text-[11px]">Action for missing item:</span>
+            <span class="text-slate-400 text-[11px]">${escapeHtml(t('step3.missing_action'))}</span>
             <div class="flex space-x-1">
-              <button type="button" onclick="setRowAction('${rowId}', 'ignore')" class="btn-action-ignore px-2 py-0.5 rounded text-[11px] bg-slate-800 text-slate-300 font-semibold border border-slate-700">Keep in Box</button>
-              <button type="button" onclick="setRowAction('${rowId}', 'delete')" class="btn-action-delete px-2 py-0.5 rounded text-[11px] text-rose-400 hover:bg-rose-950 border border-transparent">Delete from Box</button>
+              <button type="button" onclick="setRowAction('${rowId}', 'ignore')" class="btn-action-ignore px-2 py-0.5 rounded text-[11px] bg-slate-800 text-slate-300 font-semibold border border-slate-700">${escapeHtml(t('step3.keep_in_box'))}</button>
+              <button type="button" onclick="setRowAction('${rowId}', 'delete')" class="btn-action-delete px-2 py-0.5 rounded text-[11px] text-rose-400 hover:bg-rose-950 border border-transparent">${escapeHtml(t('step3.delete_from_box'))}</button>
             </div>
           </div>
         `;
@@ -1535,7 +1599,7 @@
                 : 'bg-slate-800 text-slate-400 hover:text-white border border-slate-700'
             }">
               <img src="${p.dataUrl}" class="w-3.5 h-3.5 rounded object-cover">
-              <span>Photo ${pIdx + 1}</span>
+              <span>${escapeHtml(t('step2.photo_num', { num: pIdx + 1 }))}</span>
               ${isSelected ? '<span class="text-[9px]">✓</span>' : ''}
             </button>
           `;
@@ -1543,7 +1607,7 @@
 
         photoAttachmentControl = `
           <div class="flex items-center space-x-1.5 pt-1.5 border-t border-slate-800/80 overflow-x-auto scrollbar-none">
-            <span class="text-[10px] text-slate-400 font-medium flex-shrink-0">📷 Attach:</span>
+            <span class="text-[10px] text-slate-400 font-medium flex-shrink-0">${escapeHtml(t('step3.attach_label'))}</span>
             <div class="flex items-center space-x-1">
               ${chipsHtml}
             </div>
@@ -1558,8 +1622,8 @@
             <input type="checkbox" class="item-attach-crop h-3.5 w-3.5 rounded border-slate-600 bg-slate-800 text-sky-500 focus:ring-sky-500" checked>
             <img src="${escapeHtml(cropUrl)}" class="w-9 h-9 rounded-lg object-cover border border-slate-700 bg-slate-900 flex-shrink-0">
             <div class="leading-tight">
-              <div class="text-[11px] font-medium text-slate-200">Attach isolated item photo</div>
-              <div class="text-[10px] text-slate-400">Uncheck if crop looks inaccurate</div>
+              <div class="text-[11px] font-medium text-slate-200">${escapeHtml(t('step3.attach_crop_title'))}</div>
+              <div class="text-[10px] text-slate-400">${escapeHtml(t('step3.attach_crop_sub'))}</div>
             </div>
           </label>
         `;
@@ -1569,7 +1633,7 @@
         <div class="flex items-start justify-between space-x-2">
           <div class="flex items-center space-x-2 flex-1">
             ${statusBadge}
-            <input type="text" class="item-name flex-1 bg-transparent font-medium text-sm text-white placeholder-slate-500 border-b border-slate-800 focus:border-sky-500 focus:outline-none pb-1" value="${escapeHtml(name)}" placeholder="Item name">
+            <input type="text" class="item-name flex-1 bg-transparent font-medium text-sm text-white placeholder-slate-500 border-b border-slate-800 focus:border-sky-500 focus:outline-none pb-1" value="${escapeHtml(name)}" placeholder="${escapeHtml(t('step3.item_name_placeholder'))}">
           </div>
           <button onclick="document.getElementById('${rowId}').remove(); updateItemCount();" class="text-slate-500 hover:text-rose-400 p-1">
             ✕
@@ -1585,7 +1649,7 @@
             ${typeOptions}
           </select>
         </div>
-        <input type="text" class="item-desc w-full bg-transparent text-xs text-slate-400 placeholder-slate-600 focus:outline-none" value="${escapeHtml(desc)}" placeholder="Optional notes/description">
+        <input type="text" class="item-desc w-full bg-transparent text-xs text-slate-400 placeholder-slate-600 focus:outline-none" value="${escapeHtml(desc)}" placeholder="${escapeHtml(t('step3.item_desc_placeholder'))}">
         ${actionControl}
         ${cropControl}
         ${photoAttachmentControl}
@@ -1656,7 +1720,7 @@
       document.getElementById('itemCount').innerText = count;
     }
 
-    // ---- Settings: AI output language (extensible: list comes from /api/bootstrap) ----
+    // ---- Settings: UI language & AI output language ----
     const LANGUAGE_STORAGE_KEY = 'aiLanguage';
     const CUSTOM_LANGUAGE_VALUE = '__custom__';
 
@@ -1664,18 +1728,44 @@
       try { return localStorage.getItem(LANGUAGE_STORAGE_KEY) || ''; } catch (e) { return ''; }
     }
 
+    function populateUiLanguageSelect() {
+      const sel = document.getElementById('uiLanguageSelect');
+      if (!sel) return;
+      const saved = getSavedUiLocale();
+      const locales = appState.uiLocales && appState.uiLocales.length > 0
+        ? appState.uiLocales
+        : [{ code: 'en', name: 'English', native_name: 'English', verified: true }];
+      let html = `<option value="">${escapeHtml(t('settings.ui_language_auto'))}</option>`;
+      html += locales.map((l) => {
+        const label = formatLanguageLabel(l);
+        return `<option value="${escapeHtml(l.code)}">${escapeHtml(label)}</option>`;
+      }).join('');
+      sel.innerHTML = html;
+      sel.value = saved && locales.some((l) => l.code === saved) ? saved : '';
+      handleUiLanguageSelectChanged();
+    }
+
+    function handleUiLanguageSelectChanged() {
+      const sel = document.getElementById('uiLanguageSelect');
+      const notice = document.getElementById('uiLanguageNotice');
+      if (!sel || !notice) return;
+      const chosen = sel.value || appState.uiLocale;
+      const meta = (appState.uiLocales || []).find((l) => l.code === chosen);
+      notice.classList.toggle('hidden', !(meta && meta.verified === false));
+    }
+
     function populateLanguageSelect() {
       const sel = document.getElementById('languageSelect');
       if (!sel) return;
       const saved = getSavedLanguage();
       const langs = appState.languages || [];
-      const defLabel = appState.defaultLanguage ? ` (${escapeHtml(appState.defaultLanguage)})` : ' (model default)';
-      let html = `<option value="">Server default${defLabel}</option>`;
+      const defLabel = appState.defaultLanguage ? appState.defaultLanguage : t('settings.ai_language_model_default');
+      let html = `<option value="">${escapeHtml(t('settings.ai_language_server_default', { label: defLabel }))}</option>`;
       html += langs.map(l => {
-        const label = l.native_name && l.native_name !== l.name ? `${l.name} - ${l.native_name}` : l.name;
+        const label = formatLanguageLabel(l);
         return `<option value="${escapeHtml(l.code)}">${escapeHtml(label)}</option>`;
       }).join('');
-      html += `<option value="${CUSTOM_LANGUAGE_VALUE}">Other...</option>`;
+      html += `<option value="${CUSTOM_LANGUAGE_VALUE}">${escapeHtml(t('settings.ai_language_other'))}</option>`;
       sel.innerHTML = html;
       const custom = document.getElementById('languageCustom');
       if (saved && langs.some(l => l.code === saved)) {
@@ -1697,6 +1787,7 @@
     }
 
     function openSettingsModal() {
+      populateUiLanguageSelect();
       populateLanguageSelect();
       document.getElementById('settingsModal').classList.remove('hidden');
     }
@@ -1705,17 +1796,22 @@
       document.getElementById('settingsModal').classList.add('hidden');
     }
 
-    function saveSettings() {
+    async function saveSettings() {
+      const uiSel = document.getElementById('uiLanguageSelect');
+      const uiValue = uiSel ? uiSel.value : '';
       const sel = document.getElementById('languageSelect').value;
       let value = sel;
       if (sel === CUSTOM_LANGUAGE_VALUE) {
         value = document.getElementById('languageCustom').value.trim();
       }
       try {
+        if (uiValue) localStorage.setItem(UI_LOCALE_STORAGE_KEY, uiValue);
+        else localStorage.removeItem(UI_LOCALE_STORAGE_KEY);
         if (value) localStorage.setItem(LANGUAGE_STORAGE_KEY, value);
         else localStorage.removeItem(LANGUAGE_STORAGE_KEY);
       } catch (e) { /* storage unavailable; setting applies to this session only */ }
       appState.language = value;
+      await setUiLocale(uiValue);
       closeSettingsModal();
     }
 
@@ -1737,7 +1833,7 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ name: name, isLocation: false })
         });
-        if (!res.ok) throw new Error('Failed to create entity type');
+        if (!res.ok) throw new Error(t('alert.create_entity_type_failed'));
         const newType = await res.json();
         appState.itemTypes.push(newType);
 
@@ -1763,13 +1859,13 @@
       if (appState.mode === 'new') {
         containerName = document.getElementById('containerName').value.trim();
         if (!containerName) {
-          alert('Please enter a container name.');
+          alert(t('alert.enter_container_name'));
           return;
         }
       } else {
         containerId = document.getElementById('existingContainerSelect').value;
         if (!containerId) {
-          alert(appState.mode === 'add' ? 'Please select a target container to add items into.' : 'Please select an existing container.');
+          alert(appState.mode === 'add' ? t('alert.select_target_container') : t('alert.select_existing_container'));
           return;
         }
         const selLoc = (appState.locations || []).find(l => l.id === containerId);
@@ -1815,7 +1911,7 @@
 
       const btn = document.getElementById('btnCommit');
       btn.disabled = true;
-      btn.innerHTML = '<div class="w-5 h-5 border-2 border-white/20 border-t-white rounded-full animate-spin"></div><span>Saving...</span>';
+      btn.innerHTML = `<div class="w-5 h-5 border-2 border-white/20 border-t-white rounded-full animate-spin"></div><span>${escapeHtml(t('step3.saving'))}</span>`;
 
       const payload = {
         session_id: appState.currentSessionId,
@@ -1849,15 +1945,15 @@
         const sc = document.getElementById('successCard');
 
         if (appState.mode === 'add') {
-          document.getElementById('successTitle').innerText = `Added Items to "${data.container_name}"!`;
-          document.getElementById('successDesc').innerText = `+${data.created_count || 0} item(s) created • +${data.uploaded_photos_count || 0} photo(s) attached to items`;
+          document.getElementById('successTitle').innerText = t('success.title.added', { name: data.container_name });
+          document.getElementById('successDesc').innerText = t('success.desc.added', { created: data.created_count || 0, photos: data.uploaded_photos_count || 0 });
         } else {
-          document.getElementById('successTitle').innerText = `Saved "${data.container_name}"!`;
+          document.getElementById('successTitle').innerText = t('success.title.saved', { name: data.container_name });
           let descParts = [];
-          descParts.push(`Items: +${data.created_count || 0} new, ~${data.updated_count || 0} updated, -${data.deleted_count || 0} deleted`);
+          descParts.push(t('success.desc.items', { created: data.created_count || 0, updated: data.updated_count || 0, deleted: data.deleted_count || 0 }));
           let photoParts = [];
-          if (data.uploaded_photos_count > 0) photoParts.push(`+${data.uploaded_photos_count} photo(s) uploaded`);
-          if (data.deleted_photos_count > 0) photoParts.push(`-${data.deleted_photos_count} old photo(s) deleted`);
+          if (data.uploaded_photos_count > 0) photoParts.push(t('success.desc.photos_uploaded', { count: data.uploaded_photos_count }));
+          if (data.deleted_photos_count > 0) photoParts.push(t('success.desc.photos_deleted', { count: data.deleted_photos_count }));
           if (photoParts.length > 0) descParts.push(photoParts.join(', '));
           document.getElementById('successDesc').innerText = descParts.join(' • ');
         }
@@ -1866,10 +1962,10 @@
         sc.classList.remove('hidden');
         loadBootstrapData();
       } catch (err) {
-        alert('Save to Homebox failed: ' + err.message);
+        alert(t('alert.commit_failed', { error: err.message }));
       } finally {
         btn.disabled = false;
-        btn.innerHTML = '<span>🚀 Save to Homebox</span>';
+        btn.innerHTML = `<span>${escapeHtml(t('step3.save_btn'))}</span>`;
       }
     }
 

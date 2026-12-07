@@ -67,6 +67,16 @@ Add unit tests in `internal/providers/providers_test.go` using `httptest.NewServ
 
 ---
 
+## Adding a New UI Language
+
+UI translations live in `web/static/i18n/` (`en.json` is the canonical source of truth; `.jsonc` files with `//` header comments are supported for community/AI-generated starter locales).
+
+1. Copy `web/static/i18n/en.json` to `web/static/i18n/<code>.json` (or `.jsonc`), update `_meta` (`code`, `name`, `native_name`, `verified`), and translate the values while keeping `{placeholder}` tokens intact.
+2. Run `go test ./web/...` (and `./scripts/test-pwa.sh` if Node is installed) to verify 100% key and placeholder parity.
+3. No Go or HTML changes are needed — the server automatically discovers embedded locale files and exposes them in the Settings UI.
+
+---
+
 ## Development & Testing
 
 ### Using the DevContainer (Recommended)
