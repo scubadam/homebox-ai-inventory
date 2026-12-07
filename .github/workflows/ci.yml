@@ -87,6 +87,20 @@ jobs:
         working-directory: tests/pwa
         run: npm run test:e2e
 
+      - name: Summarize Verification Screenshots
+        if: always()
+        working-directory: tests/pwa
+        run: node write-screenshot-summary.mjs
+
+      - name: Upload PWA Verification Screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pwa-screenshots
+          path: tests/pwa/screenshots/
+          retention-days: 14
+          if-no-files-found: ignore
+
       - name: Upload Playwright Report on Failure
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

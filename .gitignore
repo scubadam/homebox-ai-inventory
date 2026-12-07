@@ -2,6 +2,7 @@
 tests/pwa/node_modules/
 tests/pwa/playwright-report/
 tests/pwa/test-results/
+tests/pwa/screenshots/
 tests/pwa/.tmp/
 
 # Build & local artifacts

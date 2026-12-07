@@ -26,8 +26,20 @@
     }
   </script>
   <style>
+    html.dark { color-scheme: dark; }
     body { -webkit-tap-highlight-color: transparent; }
     input, select, textarea { font-size: 16px !important; }
+    select {
+      -webkit-appearance: none;
+      appearance: none;
+      background-color: #1e293b;
+      color: #ffffff;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3E%3Cpath stroke='%2394a3b8' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3E%3C/svg%3E");
+      background-position: right 0.65rem center;
+      background-repeat: no-repeat;
+      background-size: 1.1rem 1.1rem;
+      padding-right: 2.25rem !important;
+    }
   </style>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen pb-16 antialiased select-none">
@@ -1325,16 +1337,16 @@
             <img src="${att.url}" class="w-full h-full object-cover">
             ${isDelete ? `
               <div class="absolute inset-0 bg-rose-950/85 flex items-center justify-center">
-                <button type="button" onclick="toggleExistingPhotoAction('${att.id}', 'keep')" class="text-[9px] bg-slate-800 text-sky-300 px-1.5 py-0.5 rounded font-medium">Undo</button>
+                <button type="button" onclick="toggleExistingPhotoAction('${att.id}', 'keep')" class="text-[9px] bg-slate-800 text-sky-300 px-1.5 py-0.5 rounded font-medium">${escapeHtml(t('step2.undo'))}</button>
               </div>
             ` : isPrimary ? `
-              <div class="absolute top-0.5 left-0.5 bg-amber-400 text-slate-950 font-extrabold text-[8px] px-1 py-0.2 rounded">⭐ Cover</div>
+              <div class="absolute top-0.5 left-0.5 bg-amber-400 text-slate-950 font-extrabold text-[8px] px-1 py-0.2 rounded">${escapeHtml(t('step2.cover_primary'))}</div>
             ` : `
-              <button type="button" onclick="setPrimaryPhoto('existing:${att.id}')" class="absolute top-0.5 left-0.5 bg-black/70 text-amber-300 text-[8px] px-1 py-0.2 rounded">☆ Cover</button>
+              <button type="button" onclick="setPrimaryPhoto('existing:${att.id}')" class="absolute top-0.5 left-0.5 bg-black/70 text-amber-300 text-[8px] px-1 py-0.2 rounded">${escapeHtml(t('step2.cover_set'))}</button>
             `}
           </div>
           <div class="p-0.5 bg-slate-900 text-center text-[8px] ${isDelete ? 'text-rose-400 font-semibold' : 'text-slate-400'}">
-            ${isDelete ? 'Delete' : 'Old Photo'}
+            ${escapeHtml(isDelete ? t('step3.delete') : t('step3.old_photo'))}
           </div>
         `;
         list.appendChild(card);
@@ -1351,14 +1363,14 @@
           <div class="relative w-full h-16 bg-slate-950">
             <img src="${p.dataUrl}" class="w-full h-full object-cover">
             ${isPrimary ? `
-              <div class="absolute top-0.5 left-0.5 bg-amber-400 text-slate-950 font-extrabold text-[8px] px-1 py-0.2 rounded">⭐ Cover</div>
+              <div class="absolute top-0.5 left-0.5 bg-amber-400 text-slate-950 font-extrabold text-[8px] px-1 py-0.2 rounded">${escapeHtml(t('step2.cover_primary'))}</div>
             ` : `
-              <button type="button" onclick="setPrimaryPhoto('new:${idx}')" class="absolute top-0.5 left-0.5 bg-black/70 text-amber-300 text-[8px] px-1 py-0.2 rounded">☆ Cover</button>
+              <button type="button" onclick="setPrimaryPhoto('new:${idx}')" class="absolute top-0.5 left-0.5 bg-black/70 text-amber-300 text-[8px] px-1 py-0.2 rounded">${escapeHtml(t('step2.cover_set'))}</button>
             `}
-            ${isExterior ? `<div class="absolute bottom-0.5 right-0.5 bg-indigo-950/90 text-indigo-300 border border-indigo-700 text-[7px] font-bold px-1 rounded">Exterior</div>` : ''}
+            ${isExterior ? `<div class="absolute bottom-0.5 right-0.5 bg-indigo-950/90 text-indigo-300 border border-indigo-700 text-[7px] font-bold px-1 rounded">${escapeHtml(t('step3.exterior'))}</div>` : ''}
           </div>
           <div class="p-0.5 bg-slate-900 text-center text-[8px] ${isExterior ? 'text-indigo-300 font-semibold' : 'text-sky-300'}">
-            ${isExterior ? 'Exterior' : `Angle ${idx + 1}`}
+            ${escapeHtml(isExterior ? t('step3.exterior') : t('step2.angle_num', { num: idx + 1 }))}
           </div>
         `;
         list.appendChild(card);
