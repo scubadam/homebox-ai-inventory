@@ -784,4 +784,30 @@ func TestServerLocationLookupAndQRScript(t *testing.T) {
 	if !strings.Contains(ct, "javascript") {
 		t.Errorf("expected javascript content-type, got %q", ct)
 	}
+
+	// 6. Embedded i18n.js and locale JSON endpoints
+	res, err = http.Get(ts.URL + "/i18n.js")
+	if err != nil || res.StatusCode != http.StatusOK {
+		t.Fatalf("GET /i18n.js failed: err=%v status=%v", err, res)
+	}
+	res.Body.Close()
+
+	res, err = http.Get(ts.URL + "/i18n/de.json")
+	if err != nil || res.StatusCode != http.StatusOK {
+		t.Fatalf("GET /i18n/de.json failed: err=%v status=%v", err, res)
+	}
+	var deDoc map[string]any
+	if err := json.NewDecoder(res.Body).Decode(&deDoc); err != nil {
+		t.Fatalf("failed to decode /i18n/de.json: %v", err)
+	}
+	res.Body.Close()
+	if deDoc["settings.title"] != "Einstellungen" {
+		t.Errorf("expected German settings.title='Einstellungen', got %v", deDoc["settings.title"])
+	}
+
+	res, err = http.Get(ts.URL + "/i18n/nonexistent.json")
+	if err != nil || res.StatusCode != http.StatusNotFound {
+		t.Fatalf("expected 404 for unknown locale, got err=%v status=%v", err, res)
+	}
+	res.Body.Close()
 }

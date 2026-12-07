@@ -176,6 +176,40 @@ test('Settings modal saves AI language to localStorage and persists across reloa
   await expect(page.locator('#languageCustom')).toHaveValue('Swiss German');
 });
 
+test('UI language selector translates interface, shows unverified notice, and persists across reload', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await expect(page.locator('#modeNewBtn')).toContainText('New Box');
+
+  // Switch UI language to German
+  await page.click('#settingsBtn');
+  await expect(page.locator('#uiLanguageSelect option[value="de"]')).toHaveCount(1);
+  await page.selectOption('#uiLanguageSelect', 'de');
+  await expect(page.locator('#uiLanguageNotice')).toBeVisible();
+  await page.click('#btnSaveSettings');
+  await expect(page.locator('#settingsModal')).toBeHidden();
+
+  // Verify DOM translated and html[lang] updated
+  await expect(page.locator('html')).toHaveAttribute('lang', 'de');
+  await expect(page.locator('#modeNewBtn')).toContainText('Neue Box');
+  await expect(page.locator('#modeUpdateBtn')).toContainText('Neu erfassen');
+  await expect(page.locator('#step1Title')).toContainText('Ziel & Behälter');
+
+  // Reload and verify German persists from localStorage
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'de');
+  await expect(page.locator('#modeNewBtn')).toContainText('Neue Box');
+
+  // Switch back to English and verify unverified notice hides
+  await page.click('#settingsBtn');
+  await page.selectOption('#uiLanguageSelect', 'en');
+  await expect(page.locator('#uiLanguageNotice')).toBeHidden();
+  await page.click('#btnSaveSettings');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(page.locator('#modeNewBtn')).toContainText('New Box');
+});
+
 test('Quick Category Creation modal creates a new Homebox entity type', async ({ page, request }) => {
   await page.goto('/');
   await page.click('header button:has-text("+ Type")');

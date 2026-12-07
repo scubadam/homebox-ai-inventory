@@ -61,6 +61,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /manifest.json", s.handleManifest)
 	mux.HandleFunc("GET /sw.js", s.handleServiceWorker)
 	mux.HandleFunc("GET /helpers.js", s.handleHelpersJS)
+	mux.HandleFunc("GET /i18n.js", s.handleI18nJS)
+	mux.HandleFunc("GET /i18n/{locale}", s.handleI18nLocale)
 	mux.HandleFunc("GET /html5-qrcode.min.js", s.handleQRCodeLib)
 
 	// Health & status routes
@@ -193,6 +195,30 @@ func (s *Server) handleHelpersJS(w http.ResponseWriter, _ *http.Request) {
 	_, _ = w.Write(data)
 }
 
+func (s *Server) handleI18nJS(w http.ResponseWriter, _ *http.Request) {
+	data, err := fs.ReadFile(web.StaticFS, "static/i18n.js")
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "i18n.js not found")
+		return
+	}
+	w.Header().Set("Content-Type", "application/javascript; charset=utf-8")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(data)
+}
+
+func (s *Server) handleI18nLocale(w http.ResponseWriter, r *http.Request) {
+	locale := r.PathValue("locale")
+	data, err := web.LoadLocaleJSON(locale)
+	if err != nil {
+		writeError(w, http.StatusNotFound, "Locale not found")
+		return
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "public, max-age=3600")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(data)
+}
+
 func (s *Server) handleQRCodeLib(w http.ResponseWriter, _ *http.Request) {
 	data, err := fs.ReadFile(web.StaticFS, "static/html5-qrcode.min.js")
 	if err != nil {
@@ -234,6 +260,7 @@ func (s *Server) handleBootstrap(w http.ResponseWriter, r *http.Request) {
 	if s.provider != nil {
 		provName = s.provider.Name()
 	}
+	uiLocales, _ := web.ListLocales()
 	writeJSON(w, http.StatusOK, map[string]any{
 		"locations":             locations,
 		"location_types":        typesData.Locations,
@@ -243,6 +270,7 @@ func (s *Server) handleBootstrap(w http.ResponseWriter, r *http.Request) {
 		"languages":             languages.List(),
 		"default_language":      s.cfg.AILanguage,
 		"default_language_code": languages.CodeOf(s.cfg.AILanguage),
+		"ui_locales":            uiLocales,
 	})
 }
 
