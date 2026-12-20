@@ -374,3 +374,63 @@ func TestProvidersSendLanguageInstruction(t *testing.T) {
 		}
 	}
 }
+
+func TestOllamaProviderThinkOption(t *testing.T) {
+	var captured map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		captured = nil
+		if err := json.NewDecoder(r.Body).Decode(&captured); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"message": map[string]any{
+				"content": `{"container_name":"Test Box","items":[]}`,
+			},
+		})
+	}))
+	defer srv.Close()
+
+	req := AnalyzeRequest{
+		Mode:   "new",
+		Images: []ImageInput{{Filename: "a.jpg", Bytes: []byte("img"), ContentType: "image/jpeg"}},
+	}
+
+	// Default (nil): "think" key must be omitted so non-thinking Ollama models don't 400
+	pDefault := NewOllamaOpenAIProvider("ollama", srv.URL, "llava-phi3", "", 5*time.Second)
+	if _, err := pDefault.Analyze(context.Background(), req); err != nil {
+		t.Fatalf("default Analyze failed: %v", err)
+	}
+	if _, exists := captured["think"]; exists {
+		t.Errorf("expected 'think' key to be omitted by default, got %v", captured["think"])
+	}
+
+	// Explicit false: "think": false is sent
+	thinkFalse := false
+	pFalse := NewOllamaOpenAIProvider("ollama", srv.URL, "qwen3.5", "", 5*time.Second).WithThink(&thinkFalse)
+	if _, err := pFalse.Analyze(context.Background(), req); err != nil {
+		t.Fatalf("think=false Analyze failed: %v", err)
+	}
+	if v, exists := captured["think"]; !exists || v != false {
+		t.Errorf("expected think=false in payload, got exists=%v val=%v", exists, v)
+	}
+
+	// Explicit true via factory config: "think": true is sent
+	thinkTrue := true
+	pFactory, err := NewFromConfig(&config.Config{
+		AIProvider:    "ollama",
+		AIBaseURL:     srv.URL,
+		AIModel:       "qwen3.5",
+		AITimeout:     5 * time.Second,
+		AIOllamaThink: &thinkTrue,
+	})
+	if err != nil {
+		t.Fatalf("NewFromConfig failed: %v", err)
+	}
+	if _, err := pFactory.Analyze(context.Background(), req); err != nil {
+		t.Fatalf("think=true Analyze failed: %v", err)
+	}
+	if v, exists := captured["think"]; !exists || v != true {
+		t.Errorf("expected think=true in payload, got exists=%v val=%v", exists, v)
+	}
+}

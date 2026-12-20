@@ -64,11 +64,18 @@
     return exact.concat(prefix, rest);
   }
 
+  function computeScanTimeoutMs(aiTimeoutSeconds) {
+    const secs = Number(aiTimeoutSeconds);
+    const baseSec = Number.isFinite(secs) && secs > 0 ? secs : 60;
+    return Math.round((baseSec + 15) * 1000);
+  }
+
   return {
     escapeHtml,
     formatProviderDisplayName,
     formatLanguageLabel,
     extractUUIDFromCode,
     filterLocations,
+    computeScanTimeoutMs,
   };
 });

@@ -46,9 +46,11 @@ Configure your preferred vision model via environment variables:
 | Provider | `AI_PROVIDER` | Default Model | Best For | Notes |
 | :--- | :--- | :--- | :--- | :--- |
 | **Google Gemini** | `gemini` (default) | `gemini-2.5-flash` | Production & multi-angle | Fast (~5s), free tier available, constrained JSON schema. |
-| **Local Ollama** | `ollama` | `llava-phi3` | Privacy / offline | 100% self-hosted on GPU (`llava-phi3` fits in 4GB VRAM). |
+| **Local Ollama** | `ollama` | `llava-phi3` | Privacy / offline | 100% self-hosted on GPU (`llava-phi3` fits in 4GB VRAM; `qwen2.5vl:7b` or `gemma3:12b` recommended for dense bins). |
 | **OpenAI / Compatible** | `openai` | `gpt-4o-mini` | Hosted alternative | Also supports OpenRouter, LiteLLM, Groq, and vLLM. |
 | **Anthropic Claude** | `anthropic` | `claude-3-5-sonnet` | Custom / Community | Stubbed and ready for community PRs. |
+
+> **Local Ollama tips:** Set `AI_BASE_URL=http://<ollama-host>:11434` for a remote Ollama server, increase `AI_TIMEOUT_SECONDS` (e.g. `180`, which automatically scales both the server write timeout and PWA fetch timeout), and set `AI_OLLAMA_THINK=false` if using a thinking/reasoning model such as `qwen3.5` to avoid reasoning-token latency.
 
 ### 🌍 Output Language
 

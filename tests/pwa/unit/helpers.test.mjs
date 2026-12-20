@@ -9,6 +9,7 @@ const {
   formatLanguageLabel,
   extractUUIDFromCode,
   filterLocations,
+  computeScanTimeoutMs,
 } = require('../../../web/static/helpers.js');
 
 test('escapeHtml escapes special HTML characters and handles nullish inputs', () => {
@@ -65,4 +66,12 @@ test('filterLocations supports tokenized matching and prioritizes exact/prefix m
     ['1', '2', '3']
   );
   assert.deepEqual(filterLocations(locs, 'nonexistent'), []);
+});
+
+test('computeScanTimeoutMs scales with AI_TIMEOUT_SECONDS plus 15s buffer', () => {
+  assert.equal(computeScanTimeoutMs(60), 75000);
+  assert.equal(computeScanTimeoutMs(180), 195000);
+  assert.equal(computeScanTimeoutMs(0), 75000);
+  assert.equal(computeScanTimeoutMs(undefined), 75000);
+  assert.equal(computeScanTimeoutMs('invalid'), 75000);
 });

@@ -24,6 +24,7 @@ type Config struct {
 	AIBaseURL           string
 	AILanguage          string // resolved default output language label (empty = model default); see AI_LANGUAGE
 	AITimeout           time.Duration
+	AIOllamaThink       *bool // optional Ollama /api/chat "think" flag (nil = omit, false = disable reasoning)
 	MaxImageDimension   int
 	JPEGQuality         int
 	AllowClientSettings bool
@@ -86,6 +87,7 @@ func Load() *Config {
 	}
 
 	timeoutSec := getEnvInt("AI_TIMEOUT_SECONDS", 60)
+	ollamaThink := getEnvOptionalBool("AI_OLLAMA_THINK")
 	maxDim := getEnvInt("MAX_IMAGE_DIMENSION", 1600)
 	jpegQual := getEnvInt("JPEG_QUALITY", 85)
 	allowClient := getEnvBool("ALLOW_CLIENT_SETTINGS", false)
@@ -110,6 +112,7 @@ func Load() *Config {
 		AIBaseURL:           aiBaseURL,
 		AILanguage:          aiLanguage,
 		AITimeout:           time.Duration(timeoutSec) * time.Second,
+		AIOllamaThink:       ollamaThink,
 		MaxImageDimension:   maxDim,
 		JPEGQuality:         jpegQual,
 		AllowClientSettings: allowClient,
@@ -150,4 +153,21 @@ func getEnvBool(key string, fallback bool) bool {
 		}
 	}
 	return fallback
+}
+
+func getEnvOptionalBool(key string) *bool {
+	val, ok := os.LookupEnv(key)
+	if !ok {
+		return nil
+	}
+	trimmed := strings.TrimSpace(val)
+	if trimmed == "" {
+		return nil
+	}
+	b, err := strconv.ParseBool(trimmed)
+	if err != nil {
+		log.Printf("WARNING: ignoring invalid boolean %s=%q: %v", key, val, err)
+		return nil
+	}
+	return &b
 }

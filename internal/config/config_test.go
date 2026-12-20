@@ -12,7 +12,7 @@ func TestLoadDefaults(t *testing.T) {
 		"PORT", "HOMEBOX_URL", "HOMEBOX_PUBLIC_URL", "HOMEBOX_API_KEY",
 		"HOMEBOX_USERNAME", "HOMEBOX_PASSWORD", "AI_PROVIDER", "AI_MODEL",
 		"AI_API_KEY", "GEMINI_API_KEY", "GEMINI_MODEL", "AI_BASE_URL",
-		"AI_TIMEOUT_SECONDS", "MAX_IMAGE_DIMENSION", "JPEG_QUALITY", "ALLOW_CLIENT_SETTINGS", "AI_LANGUAGE",
+		"AI_TIMEOUT_SECONDS", "AI_OLLAMA_THINK", "MAX_IMAGE_DIMENSION", "JPEG_QUALITY", "ALLOW_CLIENT_SETTINGS", "AI_LANGUAGE",
 	}
 	for _, k := range keys {
 		os.Unsetenv(k)
@@ -39,6 +39,9 @@ func TestLoadDefaults(t *testing.T) {
 	}
 	if cfg.AITimeout != 60*time.Second {
 		t.Errorf("expected AITimeout=60s, got %v", cfg.AITimeout)
+	}
+	if cfg.AIOllamaThink != nil {
+		t.Errorf("expected AIOllamaThink=nil by default, got %v", *cfg.AIOllamaThink)
 	}
 }
 
@@ -100,5 +103,28 @@ func TestLoadAILanguage(t *testing.T) {
 		if got := Load().AILanguage; got != want {
 			t.Errorf("AI_LANGUAGE=%q => AILanguage=%q, want %q", in, got, want)
 		}
+	}
+}
+
+func TestLoadAIOllamaThinkAndTimeout(t *testing.T) {
+	t.Setenv("AI_TIMEOUT_SECONDS", "180")
+	t.Setenv("AI_OLLAMA_THINK", "false")
+	cfg := Load()
+	if cfg.AITimeout != 180*time.Second {
+		t.Errorf("expected AITimeout=180s, got %v", cfg.AITimeout)
+	}
+	if cfg.AIOllamaThink == nil || *cfg.AIOllamaThink != false {
+		t.Errorf("expected AIOllamaThink=false, got %v", cfg.AIOllamaThink)
+	}
+
+	t.Setenv("AI_OLLAMA_THINK", "true")
+	cfgTrue := Load()
+	if cfgTrue.AIOllamaThink == nil || *cfgTrue.AIOllamaThink != true {
+		t.Errorf("expected AIOllamaThink=true, got %v", cfgTrue.AIOllamaThink)
+	}
+
+	t.Setenv("AI_OLLAMA_THINK", "not-a-bool")
+	if got := Load().AIOllamaThink; got != nil {
+		t.Errorf("expected invalid AI_OLLAMA_THINK to be ignored (nil), got %v", *got)
 	}
 }

@@ -29,8 +29,10 @@ ai:
   # ISO 639-1 code (e.g. "de"), language name (e.g. "German"), or free text. Empty = model default (English).
   # Users can override this per device from the PWA settings (gear icon).
   language: ""
-  # Request timeout in seconds
+  # Request timeout in seconds (also scales server write timeout and PWA fetch timeout)
   timeoutSeconds: 60
+  # Optional Ollama /api/chat "think" flag (null = omit; set to false for reasoning models like qwen3.5)
+  ollamaThink: null
 
 # Secret References (API Keys & Credentials)
 # In accordance with GitOps best practices, this chart never stores secret values in values.yaml.
