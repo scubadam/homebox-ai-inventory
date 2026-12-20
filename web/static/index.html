@@ -432,6 +432,7 @@
       itemTypes: [],
       aiProvider: 'AI',
       aiModel: '',
+      aiTimeoutSeconds: 60,
       currentSessionId: null,
       photos: [], // array of { file, dataUrl }
       existingItemsInContainer: [],
@@ -550,6 +551,9 @@
         }
         if (data.ai_model) {
           appState.aiModel = data.ai_model;
+        }
+        if (Number.isFinite(data.ai_timeout_seconds) && data.ai_timeout_seconds > 0) {
+          appState.aiTimeoutSeconds = data.ai_timeout_seconds;
         }
         appState.languages = data.languages || [];
         appState.uiLocales = data.ui_locales || [];
@@ -1401,7 +1405,10 @@
 
       try {
         const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 75000); // 75s timeout for multi-image
+        const scanTimeoutMs = window.AppHelpers
+          ? window.AppHelpers.computeScanTimeoutMs(appState.aiTimeoutSeconds)
+          : ((appState.aiTimeoutSeconds || 60) + 15) * 1000;
+        const timeoutId = setTimeout(() => controller.abort(), scanTimeoutMs);
 
         const res = await fetch('/api/analyze', {
           method: 'POST',

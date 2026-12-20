@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/scubadam/homebox-ai-inventory/internal/config"
 	"github.com/scubadam/homebox-ai-inventory/internal/homebox"
@@ -676,7 +677,7 @@ func TestServerBootstrapExposesLanguages(t *testing.T) {
 	})
 	hbServer := httptest.NewServer(hbMux)
 	defer hbServer.Close()
-	cfg := &config.Config{HomeboxURL: hbServer.URL, HomeboxAPIKey: "k", AILanguage: "German (Deutsch)"}
+	cfg := &config.Config{HomeboxURL: hbServer.URL, HomeboxAPIKey: "k", AILanguage: "German (Deutsch)", AITimeout: 180 * time.Second}
 	hbClient := homebox.NewClient(cfg.HomeboxURL, "", cfg.HomeboxAPIKey, "", "")
 	ts := httptest.NewServer(New(cfg, hbClient, &mockVisionProvider{}).Handler())
 	defer ts.Close()
@@ -694,6 +695,7 @@ func TestServerBootstrapExposesLanguages(t *testing.T) {
 		} `json:"languages"`
 		DefaultLanguage     string `json:"default_language"`
 		DefaultLanguageCode string `json:"default_language_code"`
+		AITimeoutSeconds    int    `json:"ai_timeout_seconds"`
 	}
 	if err := json.NewDecoder(res.Body).Decode(&data); err != nil {
 		t.Fatal(err)
@@ -703,6 +705,9 @@ func TestServerBootstrapExposesLanguages(t *testing.T) {
 	}
 	if data.DefaultLanguage != "German (Deutsch)" || data.DefaultLanguageCode != "de" {
 		t.Errorf("unexpected default language: %q / %q", data.DefaultLanguage, data.DefaultLanguageCode)
+	}
+	if data.AITimeoutSeconds != 180 {
+		t.Errorf("expected ai_timeout_seconds=180, got %d", data.AITimeoutSeconds)
 	}
 }
 

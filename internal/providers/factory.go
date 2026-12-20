@@ -34,7 +34,8 @@ func NewFromConfig(cfg *config.Config) (VisionProvider, error) {
 	case "gemini", "":
 		return NewGeminiProvider(cfg.AIBaseURL, cfg.AIModel, cfg.AIAPIKey, cfg.AITimeout), nil
 	case "ollama", "openai":
-		return NewOllamaOpenAIProvider(cfg.AIProvider, cfg.AIBaseURL, cfg.AIModel, cfg.AIAPIKey, cfg.AITimeout), nil
+		return NewOllamaOpenAIProvider(cfg.AIProvider, cfg.AIBaseURL, cfg.AIModel, cfg.AIAPIKey, cfg.AITimeout).
+			WithThink(cfg.AIOllamaThink), nil
 	case "anthropic":
 		return NewAnthropicProvider(cfg.AIModel), nil
 	default:

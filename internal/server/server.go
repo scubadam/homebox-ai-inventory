@@ -260,6 +260,10 @@ func (s *Server) handleBootstrap(w http.ResponseWriter, r *http.Request) {
 	if s.provider != nil {
 		provName = s.provider.Name()
 	}
+	aiTimeoutSec := int(s.cfg.AITimeout / time.Second)
+	if aiTimeoutSec <= 0 {
+		aiTimeoutSec = 60
+	}
 	uiLocales, _ := web.ListLocales()
 	writeJSON(w, http.StatusOK, map[string]any{
 		"locations":             locations,
@@ -267,6 +271,7 @@ func (s *Server) handleBootstrap(w http.ResponseWriter, r *http.Request) {
 		"item_types":            typesData.Items,
 		"ai_provider":           provName,
 		"ai_model":              s.cfg.AIModel,
+		"ai_timeout_seconds":    aiTimeoutSec,
 		"languages":             languages.List(),
 		"default_language":      s.cfg.AILanguage,
 		"default_language_code": languages.CodeOf(s.cfg.AILanguage),

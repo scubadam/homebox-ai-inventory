@@ -19,6 +19,7 @@ type OllamaOpenAIProvider struct {
 	baseURL      string
 	model        string
 	apiKey       string
+	think        *bool
 	httpClient   *http.Client
 }
 
@@ -58,6 +59,13 @@ func NewOllamaOpenAIProvider(providerType, baseURL, model, apiKey string, timeou
 
 func (p *OllamaOpenAIProvider) Name() string {
 	return p.providerType
+}
+
+// WithThink configures the optional Ollama /api/chat "think" flag.
+// When nil (default), the field is omitted so non-thinking models are unaffected.
+func (p *OllamaOpenAIProvider) WithThink(think *bool) *OllamaOpenAIProvider {
+	p.think = think
+	return p
 }
 
 func buildJSONFormattingSuffix(req AnalyzeRequest) string {
@@ -122,6 +130,9 @@ func (p *OllamaOpenAIProvider) analyzeOllama(ctx context.Context, req AnalyzeReq
 				"images":  imagesB64,
 			},
 		},
+	}
+	if p.think != nil {
+		payload["think"] = *p.think
 	}
 
 	bodyBytes, err := json.Marshal(payload)

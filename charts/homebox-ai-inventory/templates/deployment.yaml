@@ -55,6 +55,10 @@ spec:
             {{- end }}
             - name: AI_TIMEOUT_SECONDS
               value: {{ .Values.ai.timeoutSeconds | quote }}
+            {{- if not (kindIs "invalid" .Values.ai.ollamaThink) }}
+            - name: AI_OLLAMA_THINK
+              value: {{ .Values.ai.ollamaThink | quote }}
+            {{- end }}
             - name: MAX_IMAGE_DIMENSION
               value: {{ .Values.imaging.maxDimension | quote }}
             - name: JPEG_QUALITY

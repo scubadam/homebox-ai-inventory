@@ -33,12 +33,17 @@ func main() {
 
 	srv := server.New(cfg, hbClient, provider)
 
+	writeTimeout := cfg.AITimeout + 30*time.Second
+	if writeTimeout < 90*time.Second {
+		writeTimeout = 90 * time.Second
+	}
+
 	httpServer := &http.Server{
 		Addr:              ":" + cfg.Port,
 		Handler:           srv.Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       90 * time.Second,
-		WriteTimeout:      90 * time.Second,
+		WriteTimeout:      writeTimeout,
 		IdleTimeout:       120 * time.Second,
 	}
 
