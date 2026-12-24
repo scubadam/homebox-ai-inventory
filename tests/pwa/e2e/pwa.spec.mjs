@@ -223,6 +223,34 @@ test('Quick Category Creation modal creates a new Homebox entity type', async ({
   expect(state.entityTypes.some((t) => t.name === 'Fasteners')).toBeTruthy();
 });
 
+test('Suggested category can be added as a tag and saved on the item', async ({ page, request }) => {
+  await page.goto('/');
+
+  await page.setInputFiles('#galleryInput', {
+    name: 'drawer.jpg',
+    mimeType: 'image/jpeg',
+    buffer: TINY_JPEG,
+  });
+  await expect(page.locator('#photosTray')).toBeVisible();
+
+  await page.click('#btnScan');
+  await expect(page.locator('#recommendedCategoriesBanner')).toBeVisible();
+  await expect(page.locator('#recCatsList')).toContainText('Hand Tools');
+
+  await page.click('#recCatsList button:has-text("Add tag")');
+  await expect(page.locator('#recCatsList')).toContainText('Tagged items "Hand Tools"');
+  await expect(page.locator('#itemsList .item-tags')).toContainText('Hand Tools');
+
+  await page.click('#btnCommit');
+  await expect(page.locator('#successCard')).toBeVisible();
+
+  const afterCommit = await getMockState(request);
+  const taggedItem = afterCommit.createdEntities.find((e) => e.name === 'Phillips Screwdriver');
+  expect(taggedItem).toBeTruthy();
+  expect(afterCommit.tags.some((tag) => tag.name === 'Hand Tools')).toBeTruthy();
+  expect(taggedItem.tagIds).toEqual([afterCommit.tags.find((tag) => tag.name === 'Hand Tools').id]);
+});
+
 test('Full flow: upload photo, scan with German AI language, review, and commit to Homebox', async ({
   page,
   request,

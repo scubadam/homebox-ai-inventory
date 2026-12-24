@@ -248,9 +248,9 @@
     <!-- Recommended Categories Banner (If AI suggests new ones) -->
     <div id="recommendedCategoriesBanner" class="hidden bg-indigo-950/60 border border-indigo-800/80 rounded-2xl p-4 space-y-2">
       <div class="flex items-center space-x-2 text-indigo-400 text-xs font-bold uppercase tracking-wider">
-        <span data-i18n="rec_cats.title">💡 Suggested New Categories</span>
+        <span data-i18n="rec_cats.title">💡 Suggested labels for these items</span>
       </div>
-      <p class="text-xs text-indigo-200" id="recCategoriesProviderText">AI detected items that might deserve their own category:</p>
+      <p class="text-xs text-indigo-200" id="recCategoriesProviderText">AI found items that may need a new category, a tag, or both.</p>
       <div id="recCatsList" class="flex flex-wrap gap-2 pt-1">
         <!-- Badges injected here -->
       </div>
@@ -430,6 +430,7 @@
       language: '',
       locationTypes: [],
       itemTypes: [],
+      tags: [],
       aiProvider: 'AI',
       aiModel: '',
       aiTimeoutSeconds: 60,
@@ -546,6 +547,7 @@
         appState.locations = data.locations || [];
         appState.locationTypes = data.location_types || [];
         appState.itemTypes = data.item_types || [];
+        appState.tags = data.tags || [];
         if (data.ai_provider) {
           appState.aiProvider = data.ai_provider;
         }
@@ -1477,11 +1479,22 @@
       banner.classList.remove('hidden');
       list.innerHTML = '';
       recCats.forEach(catName => {
-        const btn = document.createElement('button');
-        btn.className = 'text-xs bg-indigo-900/90 hover:bg-indigo-800 text-indigo-200 border border-indigo-700 px-3 py-1.5 rounded-lg flex items-center space-x-1.5 transition';
-        btn.innerHTML = `<span>${escapeHtml(t('rec_cats.create_btn', { name: catName }))}</span>`;
-        btn.onclick = () => createQuickCategory(catName, btn);
-        list.appendChild(btn);
+        const group = document.createElement('div');
+        group.className = 'flex flex-wrap items-center gap-1.5';
+
+        const catBtn = document.createElement('button');
+        catBtn.className = 'text-xs bg-indigo-900/90 hover:bg-indigo-800 text-indigo-200 border border-indigo-700 px-3 py-1.5 rounded-lg flex items-center space-x-1.5 transition';
+        catBtn.innerHTML = `<span>${escapeHtml(t('rec_cats.create_btn', { name: catName }))}</span>`;
+        catBtn.onclick = () => createQuickCategory(catName, catBtn);
+        group.appendChild(catBtn);
+
+        const tagBtn = document.createElement('button');
+        tagBtn.className = 'text-xs bg-violet-900/90 hover:bg-violet-800 text-violet-200 border border-violet-700 px-3 py-1.5 rounded-lg flex items-center space-x-1.5 transition';
+        tagBtn.innerHTML = `<span>${escapeHtml(t('rec_cats.add_tag_btn', { name: catName }))}</span>`;
+        tagBtn.onclick = () => createQuickTag(catName, tagBtn);
+        group.appendChild(tagBtn);
+
+        list.appendChild(group);
       });
     }
 
@@ -1523,6 +1536,97 @@
       }
     }
 
+    function findTagByName(name) {
+      const want = (name || '').trim().toLowerCase();
+      return (appState.tags || []).find(tag => (tag.name || '').trim().toLowerCase() === want) || null;
+    }
+
+    function rememberTag(tag) {
+      if (!tag || !tag.id) return;
+      if (!(appState.tags || []).some(existing => existing.id === tag.id)) {
+        appState.tags.push(tag);
+      }
+    }
+
+    function getRowTags(row) {
+      try {
+        const parsed = JSON.parse(row.dataset.tags || '[]');
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (_) {
+        return [];
+      }
+    }
+
+    function setRowTags(row, tags) {
+      row.dataset.tags = JSON.stringify(tags || []);
+      renderRowTags(row);
+    }
+
+    function renderRowTags(row) {
+      const wrap = row.querySelector('.item-tags');
+      if (!wrap) return;
+      const tags = getRowTags(row);
+      wrap.innerHTML = '';
+      if (tags.length === 0) {
+        wrap.classList.add('hidden');
+        return;
+      }
+      wrap.classList.remove('hidden');
+      tags.forEach(tag => {
+        const chip = document.createElement('span');
+        chip.className = 'inline-flex items-center space-x-1 text-[10px] bg-violet-950 text-violet-200 border border-violet-800 px-2 py-0.5 rounded-lg';
+        chip.innerHTML = `<span>${escapeHtml(tag.name || '')}</span>`;
+        const removeBtn = document.createElement('button');
+        removeBtn.type = 'button';
+        removeBtn.className = 'text-violet-400 hover:text-white';
+        removeBtn.setAttribute('aria-label', t('step3.remove_tag', { name: tag.name || '' }));
+        removeBtn.innerText = '×';
+        removeBtn.onclick = () => {
+          setRowTags(row, getRowTags(row).filter(existing => existing.id !== tag.id));
+        };
+        chip.appendChild(removeBtn);
+        wrap.appendChild(chip);
+      });
+    }
+
+    function addTagToMatchingRows(tag, catName) {
+      document.querySelectorAll('#itemsList > div[data-status]').forEach(row => {
+        if (row.dataset.status === 'missing') return;
+        const recCat = row.dataset.categoryName;
+        if (!recCat || recCat.toLowerCase() !== catName.toLowerCase()) return;
+        const tags = getRowTags(row);
+        if (!tags.some(existing => existing.id === tag.id)) {
+          tags.push({ id: tag.id, name: tag.name });
+          setRowTags(row, tags);
+        }
+      });
+    }
+
+    async function createQuickTag(tagName, triggerBtn) {
+      triggerBtn.disabled = true;
+      triggerBtn.innerText = t('rec_cats.tagging');
+      try {
+        let tag = findTagByName(tagName);
+        if (!tag) {
+          const res = await fetch('/api/tags', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name: tagName })
+          });
+          if (!res.ok) throw new Error(t('alert.create_tag_failed'));
+          tag = await res.json();
+        }
+        rememberTag(tag);
+        addTagToMatchingRows(tag, tagName);
+        triggerBtn.className = 'text-xs bg-emerald-950 text-emerald-400 border border-emerald-800 px-3 py-1.5 rounded-lg font-medium';
+        triggerBtn.innerText = t('rec_cats.tagged', { name: tagName });
+      } catch (err) {
+        alert(err.message);
+        triggerBtn.disabled = false;
+        triggerBtn.innerText = t('rec_cats.add_tag_btn', { name: tagName });
+      }
+    }
+
     function renderItems(items, missingItems = []) {
       const container = document.getElementById('itemsList');
       container.innerHTML = '';
@@ -1538,7 +1642,8 @@
           item.categoryName,
           item.photo_indices || [],
           item.crop_id || '',
-          item.crop_url || ''
+          item.crop_url || '',
+          item.tags || []
         );
       });
 
@@ -1550,14 +1655,14 @@
         container.appendChild(divider);
 
         missingItems.forEach(item => {
-          addItemRow(item.name, item.quantity, item.entityTypeId, item.description, 'missing', item.existingId, item.categoryName);
+          addItemRow(item.name, item.quantity, item.entityTypeId, item.description, 'missing', item.existingId, item.categoryName, [], '', '', item.tags || []);
         });
       }
 
       updateItemCount();
     }
 
-    function addItemRow(name = '', qty = 1, typeId = '', desc = '', status = 'new', existingId = null, categoryName = '', photoIndices = [], cropId = '', cropUrl = '') {
+    function addItemRow(name = '', qty = 1, typeId = '', desc = '', status = 'new', existingId = null, categoryName = '', photoIndices = [], cropId = '', cropUrl = '', tags = []) {
       const container = document.getElementById('itemsList');
       const rowId = 'item_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4);
 
@@ -1591,6 +1696,7 @@
       div.dataset.action = status === 'missing' ? 'ignore' : 'save'; // default ignore for missing unless toggled
       div.dataset.photoIndices = JSON.stringify(validPhotoIndices);
       div.dataset.cropId = cropId || '';
+      div.dataset.tags = JSON.stringify(Array.isArray(tags) ? tags : []);
       div.className = `${cardBg} border rounded-xl p-3 space-y-2`;
 
       let actionControl = '';
@@ -1669,11 +1775,13 @@
           </select>
         </div>
         <input type="text" class="item-desc w-full bg-transparent text-xs text-slate-400 placeholder-slate-600 focus:outline-none" value="${escapeHtml(desc)}" placeholder="${escapeHtml(t('step3.item_desc_placeholder'))}">
+        <div class="item-tags hidden flex flex-wrap gap-1.5"></div>
         ${actionControl}
         ${cropControl}
         ${photoAttachmentControl}
       `;
       container.appendChild(div);
+      renderRowTags(div);
       updateItemCount();
     }
 
@@ -1911,6 +2019,7 @@
         const cropId = row.dataset.cropId || '';
         const attachCropEl = row.querySelector('.item-attach-crop');
         const attachCrop = attachCropEl ? attachCropEl.checked : false;
+        const tagIds = getRowTags(row).map(tag => tag.id).filter(Boolean);
 
         if (name || action === 'delete') {
           items.push({
@@ -1923,7 +2032,8 @@
             action: action,
             photo_indices: photoIndices,
             crop_id: cropId,
-            attach_crop: attachCrop
+            attach_crop: attachCrop,
+            tagIds: tagIds
           });
         }
       });

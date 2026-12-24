@@ -61,6 +61,12 @@ type EntityType struct {
 	IsLocation bool   `json:"isLocation"`
 }
 
+// Tag represents a Homebox tag that can be attached to entities.
+type Tag struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
 // EntityTypesResult groups entity types into all, locations, and items.
 type EntityTypesResult struct {
 	All       []EntityType `json:"all"`
@@ -98,6 +104,7 @@ type ContainerItem struct {
 	Description    string `json:"description"`
 	EntityTypeID   string `json:"entityTypeId"`
 	EntityTypeName string `json:"entityTypeName"`
+	Tags           []Tag  `json:"tags,omitempty"`
 }
 
 // AttachmentInfo represents an existing photo attachment on a container.
@@ -118,11 +125,15 @@ type ContainerDetails struct {
 
 // EntityInput represents the payload for creating or updating an entity in Homebox.
 type EntityInput struct {
-	Name         string  `json:"name"`
-	ParentID     *string `json:"parentId,omitempty"`
-	EntityTypeID string  `json:"entityTypeId,omitempty"`
-	Description  string  `json:"description,omitempty"`
-	Quantity     int     `json:"quantity,omitempty"`
+	Name         string   `json:"name"`
+	ParentID     *string  `json:"parentId,omitempty"`
+	EntityTypeID string   `json:"entityTypeId,omitempty"`
+	Description  string   `json:"description,omitempty"`
+	Quantity     int      `json:"quantity,omitempty"`
+	TagIDs       []string `json:"tagIds,omitempty"`
+	// ReplaceTags, when true, writes TagIDs on update (including an empty list).
+	// When false, UpdateEntity preserves the entity's current Homebox tags.
+	ReplaceTags bool `json:"-"`
 }
 
 func (c *Client) getAuthToken(ctx context.Context) (string, error) {
@@ -228,6 +239,92 @@ func (c *Client) FetchEntityTypes(ctx context.Context) (*EntityTypesResult, erro
 		}
 	}
 	return res, nil
+}
+
+// FetchTags returns all tags in the Homebox group.
+func (c *Client) FetchTags(ctx context.Context) ([]Tag, error) {
+	resp, err := c.doRequest(ctx, http.MethodGet, "/api/v1/tags", nil, "")
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		b, _ := io.ReadAll(resp.Body)
+		return nil, fmt.Errorf("failed to fetch tags (status %d): %s", resp.StatusCode, string(b))
+	}
+	var tags []Tag
+	if err := json.NewDecoder(resp.Body).Decode(&tags); err != nil {
+		return nil, err
+	}
+	if tags == nil {
+		tags = []Tag{}
+	}
+	return tags, nil
+}
+
+// CreateTag registers a new tag in Homebox.
+func (c *Client) CreateTag(ctx context.Context, name string) (*Tag, error) {
+	payload := map[string]any{
+		"name": strings.TrimSpace(name),
+	}
+	b, _ := json.Marshal(payload)
+	resp, err := c.doRequest(ctx, http.MethodPost, "/api/v1/tags", bytes.NewReader(b), "application/json")
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusCreated {
+		rb, _ := io.ReadAll(resp.Body)
+		return nil, fmt.Errorf("failed to create tag (status %d): %s", resp.StatusCode, string(rb))
+	}
+	var created Tag
+	if err := json.NewDecoder(resp.Body).Decode(&created); err != nil {
+		return nil, err
+	}
+	return &created, nil
+}
+
+// FindOrCreateTag returns an existing tag with the same name (case-insensitive)
+// or creates one when none exists.
+func (c *Client) FindOrCreateTag(ctx context.Context, name string) (*Tag, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return nil, fmt.Errorf("tag name is required")
+	}
+	tags, err := c.FetchTags(ctx)
+	if err != nil {
+		return nil, err
+	}
+	want := strings.ToLower(name)
+	for i := range tags {
+		if strings.ToLower(strings.TrimSpace(tags[i].Name)) == want {
+			return &tags[i], nil
+		}
+	}
+	return c.CreateTag(ctx, name)
+}
+
+// GetEntityTags returns the tags currently attached to an entity.
+func (c *Client) GetEntityTags(ctx context.Context, entityID string) ([]Tag, error) {
+	resp, err := c.doRequest(ctx, http.MethodGet, "/api/v1/entities/"+entityID, nil, "")
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		rb, _ := io.ReadAll(resp.Body)
+		return nil, fmt.Errorf("failed to fetch entity %s (status %d): %s", entityID, resp.StatusCode, string(rb))
+	}
+	var entData struct {
+		Tags []Tag `json:"tags"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&entData); err != nil {
+		return nil, err
+	}
+	if entData.Tags == nil {
+		entData.Tags = []Tag{}
+	}
+	return entData.Tags, nil
 }
 
 // CreateEntityType registers a new entity type in Homebox.
@@ -443,6 +540,7 @@ func (c *Client) GetContainerDetails(ctx context.Context, containerID string) (*
 				ID   string `json:"id"`
 				Name string `json:"name"`
 			} `json:"entityType"`
+			Tags []Tag `json:"tags"`
 		} `json:"items"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&page); err != nil {
@@ -458,6 +556,10 @@ func (c *Client) GetContainerDetails(ctx context.Context, containerID string) (*
 		if typeName == "" {
 			typeName = "Item"
 		}
+		tags := it.Tags
+		if tags == nil {
+			tags = []Tag{}
+		}
 		details.Items = append(details.Items, ContainerItem{
 			ID:             it.ID,
 			Name:           it.Name,
@@ -465,6 +567,7 @@ func (c *Client) GetContainerDetails(ctx context.Context, containerID string) (*
 			Description:    it.Description,
 			EntityTypeID:   it.EntityType.ID,
 			EntityTypeName: typeName,
+			Tags:           tags,
 		})
 	}
 	return details, nil
@@ -475,6 +578,7 @@ func (c *Client) CreateEntity(ctx context.Context, input EntityInput) (string, e
 	if input.Quantity < 1 {
 		input.Quantity = 1
 	}
+	input.TagIDs = uniqueNonEmpty(input.TagIDs)
 	b, _ := json.Marshal(input)
 	resp, err := c.doRequest(ctx, http.MethodPost, "/api/v1/entities", bytes.NewReader(b), "application/json")
 	if err != nil {
@@ -515,6 +619,15 @@ func (c *Client) UpdateEntity(ctx context.Context, entityID string, input Entity
 	if input.Description != "" || input.Quantity > 0 {
 		payload["description"] = input.Description
 	}
+	tagIDs := uniqueNonEmpty(input.TagIDs)
+	if !input.ReplaceTags {
+		existing, err := c.GetEntityTags(ctx, entityID)
+		if err != nil {
+			return err
+		}
+		tagIDs = tagIDsFromTags(existing)
+	}
+	payload["tagIds"] = tagIDs
 	b, _ := json.Marshal(payload)
 	resp, err := c.doRequest(ctx, http.MethodPut, "/api/v1/entities/"+entityID, bytes.NewReader(b), "application/json")
 	if err != nil {
@@ -619,4 +732,26 @@ func (c *Client) DeleteAttachment(ctx context.Context, entityID, attachmentID st
 		return fmt.Errorf("failed to delete attachment %s (status %d): %s", attachmentID, resp.StatusCode, string(rb))
 	}
 	return nil
+}
+
+func uniqueNonEmpty(ids []string) []string {
+	out := make([]string, 0, len(ids))
+	seen := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		id = strings.TrimSpace(id)
+		if id == "" || seen[id] {
+			continue
+		}
+		seen[id] = true
+		out = append(out, id)
+	}
+	return out
+}
+
+func tagIDsFromTags(tags []Tag) []string {
+	ids := make([]string, 0, len(tags))
+	for _, tag := range tags {
+		ids = append(ids, tag.ID)
+	}
+	return uniqueNonEmpty(ids)
 }

@@ -69,8 +69,10 @@ function makeInitialState() {
     },
     createdEntities: [],
     uploadedAttachments: [],
+    tags: [],
     lastGeminiPrompt: '',
     nextEntitySeq: 1,
+    nextTagSeq: 1,
   };
 }
 
@@ -148,6 +150,18 @@ const hbServer = http.createServer(async (req, res) => {
     state.entityTypes.push(created);
     return sendJSON(res, 201, created);
   }
+  if (url.pathname === '/api/v1/tags' && req.method === 'GET') {
+    return sendJSON(res, 200, state.tags);
+  }
+  if (url.pathname === '/api/v1/tags' && req.method === 'POST') {
+    const body = JSON.parse((await readBody(req)).toString() || '{}');
+    const created = {
+      id: `tag-${state.nextTagSeq++}`,
+      name: body.name || 'Tag',
+    };
+    state.tags.push(created);
+    return sendJSON(res, 201, created);
+  }
   if (url.pathname === '/api/v1/entities/tree' && req.method === 'GET') {
     return sendJSON(res, 200, state.tree);
   }
@@ -167,6 +181,7 @@ const hbServer = http.createServer(async (req, res) => {
             quantity: 2,
             description: '2m braided',
             entityType: { id: 'type-cables', name: 'Cables' },
+            tags: [],
           },
         ],
       });
@@ -185,7 +200,11 @@ const hbServer = http.createServer(async (req, res) => {
     return sendJSON(res, 201, { id: `att-${state.uploadedAttachments.length}` });
   }
   if (url.pathname.match(/^\/api\/v1\/entities\/[^/]+$/) && req.method === 'GET') {
-    return sendJSON(res, 200, { id: url.pathname.split('/').pop(), attachments: [] });
+    return sendJSON(res, 200, { id: url.pathname.split('/').pop(), attachments: [], tags: [] });
+  }
+  if (url.pathname.match(/^\/api\/v1\/entities\/[^/]+$/) && req.method === 'PUT') {
+    await readBody(req);
+    return sendJSON(res, 200, { id: url.pathname.split('/').pop() });
   }
 
   res.writeHead(404);
@@ -223,13 +242,13 @@ const aiServer = http.createServer(async (req, res) => {
       }
     : {
         container_name: 'Garage Hardware Bin',
-        recommended_new_categories: [],
+        recommended_new_categories: ['Hand Tools'],
         items: [
           {
             name: 'Phillips Screwdriver',
             quantity: 2,
             description: 'PH2 magnetic tip',
-            category: 'Tools',
+            category: 'Hand Tools',
             fallback_existing_category: 'Tools',
             status: 'new',
             existing_id: null,
