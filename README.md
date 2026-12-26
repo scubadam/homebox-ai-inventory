@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/images/logo.png" width="260" alt="Homebox AI Inventory — Vision-Powered Inventory Scanner">
+</p>
+
 # Homebox AI Inventory 📦🤖
 
 A lightweight, mobile-first Progressive Web App (PWA) companion for [Homebox](https://homebox.software) that leverages multimodal AI vision to effortlessly scan, catalog, and synchronize containers, boxes, drawers, and physical inventory.
