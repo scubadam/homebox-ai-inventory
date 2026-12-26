@@ -89,14 +89,17 @@
   "step2.existing": "Existing",
   "step2.delete_on_save": "Delete from Homebox on save",
 
-  "rec_cats.title": "💡 Suggested labels for these items",
-  "rec_cats.subtitle": "{provider} found items that may need a new category, a tag, or both.",
+  "rec_cats.title": "💡 Suggested new categories",
+  "rec_cats.subtitle": "{provider} found items that may need a new category.",
   "rec_cats.create_btn": "Create category \"{name}\"",
   "rec_cats.creating": "Creating category...",
   "rec_cats.created": "✓ Created category \"{name}\"",
   "rec_cats.add_tag_btn": "Add tag \"{name}\"",
   "rec_cats.tagging": "Adding tag...",
   "rec_cats.tagged": "✓ Tagged items \"{name}\"",
+
+  "rec_tags.title": "🏷️ Suggested new tags",
+  "rec_tags.subtitle": "{provider} suggested tags that are not in Homebox yet.",
 
   "step3.title": "Review Items",
   "step3.add_item": "+ Add Item",
@@ -123,6 +126,10 @@
   "step3.item_name_placeholder": "Item name",
   "step3.item_desc_placeholder": "Optional notes/description",
   "step3.remove_tag": "Remove tag {name}",
+  "step3.add_tag": "+ Tag",
+  "step3.tag_search_placeholder": "Find or create a tag",
+  "step3.create_tag_named": "Create tag \"{name}\"",
+  "step3.no_matching_tags": "No matching tags",
   "step3.save_btn": "🚀 Save to Homebox",
   "step3.saving": "Saving...",
 
@@ -161,6 +168,7 @@
   "alert.scan_failed": "AI scan failed: {error}",
   "alert.create_category_failed": "Failed to create category",
   "alert.create_tag_failed": "Failed to create tag",
+  "alert.list_tags_failed": "Failed to load tags",
   "alert.create_entity_type_failed": "Failed to create entity type",
   "alert.enter_container_name": "Please enter a container name.",
   "alert.select_target_container": "Please select a target container to add items into.",

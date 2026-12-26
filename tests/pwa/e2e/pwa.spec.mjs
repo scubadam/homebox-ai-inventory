@@ -236,9 +236,11 @@ test('Suggested category can be added as a tag and saved on the item', async ({ 
   await page.click('#btnScan');
   await expect(page.locator('#recommendedCategoriesBanner')).toBeVisible();
   await expect(page.locator('#recCatsList')).toContainText('Hand Tools');
+  await expect(page.locator('#recommendedTagsBanner')).toBeVisible();
+  await expect(page.locator('#recTagsList')).toContainText('Hand Tools');
 
-  await page.click('#recCatsList button:has-text("Add tag")');
-  await expect(page.locator('#recCatsList')).toContainText('Tagged items "Hand Tools"');
+  await page.click('#recTagsList button:has-text("Add tag")');
+  await expect(page.locator('#recTagsList')).toContainText('Tagged items "Hand Tools"');
   await expect(page.locator('#itemsList .item-tags')).toContainText('Hand Tools');
 
   await page.click('#btnCommit');

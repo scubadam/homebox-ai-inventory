@@ -227,6 +227,7 @@ const aiServer = http.createServer(async (req, res) => {
     ? {
         container_name: 'Werkzeugkiste',
         recommended_new_categories: [],
+        recommended_new_tags: [],
         items: [
           {
             name: 'Schraubendreher',
@@ -234,6 +235,7 @@ const aiServer = http.createServer(async (req, res) => {
             description: 'Kreuzschlitz PH2',
             category: 'Tools',
             fallback_existing_category: 'Tools',
+            tags: [],
             status: 'new',
             existing_id: null,
             photo_indices: [0],
@@ -243,6 +245,7 @@ const aiServer = http.createServer(async (req, res) => {
     : {
         container_name: 'Garage Hardware Bin',
         recommended_new_categories: ['Hand Tools'],
+        recommended_new_tags: ['Hand Tools'],
         items: [
           {
             name: 'Phillips Screwdriver',
@@ -250,6 +253,7 @@ const aiServer = http.createServer(async (req, res) => {
             description: 'PH2 magnetic tip',
             category: 'Hand Tools',
             fallback_existing_category: 'Tools',
+            tags: ['Hand Tools'],
             status: 'new',
             existing_id: null,
             photo_indices: [0],
