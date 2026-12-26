@@ -95,6 +95,107 @@ func TestHomeboxClientEntityTypesAndTree(t *testing.T) {
 	}
 }
 
+func TestHomeboxClientTagsAndEntityTagIDs(t *testing.T) {
+	createdTags := 0
+	var lastCreatePayload map[string]any
+	var lastUpdatePayload map[string]any
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/v1/tags", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			createdTags++
+			var req map[string]any
+			_ = json.NewDecoder(r.Body).Decode(&req)
+			w.WriteHeader(http.StatusCreated)
+			_ = json.NewEncoder(w).Encode(Tag{ID: "tag-new", Name: req["name"].(string)})
+			return
+		}
+		_ = json.NewEncoder(w).Encode([]Tag{
+			{ID: "tag-tools", Name: "Tools"},
+		})
+	})
+	mux.HandleFunc("/api/v1/entities", func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewDecoder(r.Body).Decode(&lastCreatePayload)
+		w.WriteHeader(http.StatusCreated)
+		_ = json.NewEncoder(w).Encode(map[string]any{"id": "item-1"})
+	})
+	mux.HandleFunc("/api/v1/entities/item-1", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet {
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"id":   "item-1",
+				"tags": []Tag{{ID: "tag-keep", Name: "Keep"}},
+			})
+			return
+		}
+		_ = json.NewDecoder(r.Body).Decode(&lastUpdatePayload)
+		w.WriteHeader(http.StatusOK)
+	})
+
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	client := NewClient(srv.URL, "", "test-token", "", "")
+	ctx := context.Background()
+
+	tags, err := client.FetchTags(ctx)
+	if err != nil {
+		t.Fatalf("FetchTags failed: %v", err)
+	}
+	if len(tags) != 1 || tags[0].Name != "Tools" {
+		t.Fatalf("unexpected tags: %+v", tags)
+	}
+
+	reused, err := client.FindOrCreateTag(ctx, "tools")
+	if err != nil {
+		t.Fatalf("FindOrCreateTag reuse failed: %v", err)
+	}
+	if reused.ID != "tag-tools" || createdTags != 0 {
+		t.Fatalf("expected existing tag reuse, got %+v created=%d", reused, createdTags)
+	}
+
+	created, err := client.FindOrCreateTag(ctx, "Audio Gear")
+	if err != nil {
+		t.Fatalf("FindOrCreateTag create failed: %v", err)
+	}
+	if created.ID != "tag-new" || created.Name != "Audio Gear" || createdTags != 1 {
+		t.Fatalf("unexpected created tag: %+v created=%d", created, createdTags)
+	}
+
+	_, err = client.CreateEntity(ctx, EntityInput{
+		Name:     "Mic",
+		Quantity: 1,
+		TagIDs:   []string{"tag-new", "tag-new", ""},
+	})
+	if err != nil {
+		t.Fatalf("CreateEntity failed: %v", err)
+	}
+	gotCreateTags, _ := lastCreatePayload["tagIds"].([]any)
+	if len(gotCreateTags) != 1 || gotCreateTags[0] != "tag-new" {
+		t.Fatalf("expected create payload tagIds [tag-new], got %+v", lastCreatePayload["tagIds"])
+	}
+
+	if err := client.UpdateEntity(ctx, "item-1", EntityInput{Name: "Mic", Quantity: 1}); err != nil {
+		t.Fatalf("UpdateEntity preserve tags failed: %v", err)
+	}
+	gotPreserved, _ := lastUpdatePayload["tagIds"].([]any)
+	if len(gotPreserved) != 1 || gotPreserved[0] != "tag-keep" {
+		t.Fatalf("expected preserved tagIds [tag-keep], got %+v", lastUpdatePayload["tagIds"])
+	}
+
+	if err := client.UpdateEntity(ctx, "item-1", EntityInput{
+		Name:        "Mic",
+		Quantity:    1,
+		ReplaceTags: true,
+		TagIDs:      []string{"tag-keep", "tag-new"},
+	}); err != nil {
+		t.Fatalf("UpdateEntity replace tags failed: %v", err)
+	}
+	gotReplaced, _ := lastUpdatePayload["tagIds"].([]any)
+	if len(gotReplaced) != 2 {
+		t.Fatalf("expected replaced tagIds, got %+v", lastUpdatePayload["tagIds"])
+	}
+}
+
 func TestHomeboxClientAutoLoginAndMultipartUpload(t *testing.T) {
 	loginCount := 0
 	uploadCalled := false

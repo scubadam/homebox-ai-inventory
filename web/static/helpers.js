@@ -70,6 +70,64 @@
     return Math.round((baseSec + 15) * 1000);
   }
 
+  function normalizeTagName(name) {
+    return String(name || '').trim().toLowerCase();
+  }
+
+  function findTagByName(tags, name) {
+    const want = normalizeTagName(name);
+    if (!want) return null;
+    return (Array.isArray(tags) ? tags : []).find((tag) => normalizeTagName(tag && tag.name) === want) || null;
+  }
+
+  function rememberTag(tags, tag) {
+    const list = Array.isArray(tags) ? tags.slice() : [];
+    if (!tag || !tag.id) return list;
+    if (!list.some((existing) => existing && existing.id === tag.id)) {
+      list.push(tag);
+    }
+    return list;
+  }
+
+  function parseTagList(raw) {
+    try {
+      const parsed = typeof raw === 'string' ? JSON.parse(raw || '[]') : raw;
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function mergeTags(existing, incoming) {
+    const out = [];
+    const seenIds = new Set();
+    const seenNames = new Set();
+    for (const tag of [...parseTagList(existing), ...parseTagList(incoming)]) {
+      if (!tag) continue;
+      const id = tag.id || '';
+      const nameKey = normalizeTagName(tag.name);
+      if (id && seenIds.has(id)) continue;
+      if (nameKey && seenNames.has(nameKey)) continue;
+      if (id) seenIds.add(id);
+      if (nameKey) seenNames.add(nameKey);
+      out.push({ id: tag.id, name: tag.name });
+    }
+    return out;
+  }
+
+  function filterAvailableTags(allTags, rowTags, query) {
+    const takenIds = new Set(parseTagList(rowTags).map((tag) => tag && tag.id).filter(Boolean));
+    const takenNames = new Set(parseTagList(rowTags).map((tag) => normalizeTagName(tag && tag.name)).filter(Boolean));
+    const q = normalizeTagName(query);
+    return (Array.isArray(allTags) ? allTags : []).filter((tag) => {
+      if (!tag) return false;
+      if (tag.id && takenIds.has(tag.id)) return false;
+      if (takenNames.has(normalizeTagName(tag.name))) return false;
+      if (!q) return true;
+      return normalizeTagName(tag.name).includes(q);
+    });
+  }
+
   return {
     escapeHtml,
     formatProviderDisplayName,
@@ -77,5 +135,11 @@
     extractUUIDFromCode,
     filterLocations,
     computeScanTimeoutMs,
+    normalizeTagName,
+    findTagByName,
+    rememberTag,
+    parseTagList,
+    mergeTags,
+    filterAvailableTags,
   };
 });

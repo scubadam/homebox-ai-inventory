@@ -101,6 +101,13 @@ func TestServerEndToEndAnalyzeAndCommitFlows(t *testing.T) {
 		}
 	})
 	hbMux.HandleFunc("/api/v1/entities/item-existing-1", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet {
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"id":   "item-existing-1",
+				"tags": []homebox.Tag{},
+			})
+			return
+		}
 		if r.Method == http.MethodPut {
 			updatedEntities = append(updatedEntities, "item-existing-1")
 			w.WriteHeader(http.StatusOK)
@@ -815,4 +822,283 @@ func TestServerLocationLookupAndQRScript(t *testing.T) {
 		t.Fatalf("expected 404 for unknown locale, got err=%v status=%v", err, res)
 	}
 	res.Body.Close()
+}
+
+func TestServerCreateTagAndCommitWithTags(t *testing.T) {
+	createdEntities := []map[string]any{}
+	createdTags := 0
+
+	hbMux := http.NewServeMux()
+	hbMux.HandleFunc("/api/v1/entity-types", func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode([]homebox.EntityType{
+			{ID: "type-tools", Name: "Tools", IsLocation: false},
+		})
+	})
+	hbMux.HandleFunc("/api/v1/tags", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			createdTags++
+			var req map[string]any
+			_ = json.NewDecoder(r.Body).Decode(&req)
+			w.WriteHeader(http.StatusCreated)
+			_ = json.NewEncoder(w).Encode(homebox.Tag{ID: "tag-audio", Name: req["name"].(string)})
+			return
+		}
+		_ = json.NewEncoder(w).Encode([]homebox.Tag{
+			{ID: "tag-tools", Name: "Tools"},
+		})
+	})
+	hbMux.HandleFunc("/api/v1/entities/tree", func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode([]any{})
+	})
+	hbMux.HandleFunc("/api/v1/entities", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			var body map[string]any
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			createdEntities = append(createdEntities, body)
+			w.WriteHeader(http.StatusCreated)
+			_ = json.NewEncoder(w).Encode(map[string]any{"id": fmt.Sprintf("ent-%d", len(createdEntities))})
+		}
+	})
+	hbMux.HandleFunc("/api/v1/entities/", func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/attachments") && r.Method == http.MethodPost {
+			w.WriteHeader(http.StatusCreated)
+			return
+		}
+		http.NotFound(w, r)
+	})
+
+	hbServer := httptest.NewServer(hbMux)
+	defer hbServer.Close()
+
+	cfg := &config.Config{
+		Port:              "8000",
+		HomeboxURL:        hbServer.URL,
+		HomeboxPublicURL:  "https://homebox.example.com",
+		HomeboxAPIKey:     "hb-key",
+		AIModel:           "gemini-2.5-flash",
+		MaxImageDimension: 1600,
+		JPEGQuality:       85,
+	}
+	hbClient := homebox.NewClient(cfg.HomeboxURL, cfg.HomeboxPublicURL, cfg.HomeboxAPIKey, "", "")
+	mockAI := &mockVisionProvider{
+		result: &providers.RawVisionResult{
+			ContainerName:            "Audio Bin",
+			RecommendedNewCategories: []string{"Audio Gear"},
+			Items: []providers.RawDetectedItem{
+				{
+					Name:                     "XLR Cable",
+					Quantity:                 1,
+					Description:              "3m",
+					Category:                 "Audio Gear",
+					FallbackExistingCategory: "Tools",
+					Status:                   "new",
+					PhotoIndices:             []int{0},
+				},
+			},
+		},
+	}
+
+	appServer := New(cfg, hbClient, mockAI)
+	ts := httptest.NewServer(appServer.Handler())
+	defer ts.Close()
+
+	resBoot, err := http.Get(ts.URL + "/api/bootstrap")
+	if err != nil || resBoot.StatusCode != http.StatusOK {
+		t.Fatalf("bootstrap failed: %v", err)
+	}
+	var boot struct {
+		Tags []homebox.Tag `json:"tags"`
+	}
+	_ = json.NewDecoder(resBoot.Body).Decode(&boot)
+	resBoot.Body.Close()
+	if len(boot.Tags) != 1 || boot.Tags[0].Name != "Tools" {
+		t.Fatalf("expected bootstrap tags, got %+v", boot.Tags)
+	}
+
+	reuseBody, _ := json.Marshal(map[string]string{"name": "tools"})
+	resReuse, err := http.Post(ts.URL+"/api/tags", "application/json", bytes.NewReader(reuseBody))
+	if err != nil || resReuse.StatusCode != http.StatusOK {
+		t.Fatalf("reuse tag failed: %v status=%v", err, resReuse.StatusCode)
+	}
+	var reused homebox.Tag
+	_ = json.NewDecoder(resReuse.Body).Decode(&reused)
+	resReuse.Body.Close()
+	if reused.ID != "tag-tools" || createdTags != 0 {
+		t.Fatalf("expected existing tag reuse, got %+v created=%d", reused, createdTags)
+	}
+
+	createBody, _ := json.Marshal(map[string]string{"name": "Audio Gear"})
+	resCreate, err := http.Post(ts.URL+"/api/tags", "application/json", bytes.NewReader(createBody))
+	if err != nil || resCreate.StatusCode != http.StatusOK {
+		t.Fatalf("create tag failed: %v", err)
+	}
+	var createdTag homebox.Tag
+	_ = json.NewDecoder(resCreate.Body).Decode(&createdTag)
+	resCreate.Body.Close()
+	if createdTag.ID != "tag-audio" || createdTags != 1 {
+		t.Fatalf("unexpected created tag %+v created=%d", createdTag, createdTags)
+	}
+
+	var bodyBuf bytes.Buffer
+	mw := multipart.NewWriter(&bodyBuf)
+	_ = mw.WriteField("mode", "new")
+	fw, _ := mw.CreateFormFile("files", "bin.jpg")
+	_, _ = fw.Write(makeTestJPEG())
+	_ = mw.Close()
+	resAnalyze, err := http.Post(ts.URL+"/api/analyze", mw.FormDataContentType(), &bodyBuf)
+	if err != nil || resAnalyze.StatusCode != http.StatusOK {
+		t.Fatalf("analyze failed: %v", err)
+	}
+	var analyzeData struct {
+		SessionID string `json:"session_id"`
+	}
+	_ = json.NewDecoder(resAnalyze.Body).Decode(&analyzeData)
+	resAnalyze.Body.Close()
+
+	commitReq := CommitPayload{
+		SessionID:     analyzeData.SessionID,
+		Mode:          "new",
+		ContainerName: "Audio Bin",
+		Items: []CommitItem{
+			{
+				Name:         "XLR Cable",
+				Quantity:     1,
+				EntityTypeID: "type-tools",
+				Status:       "new",
+				Action:       "save",
+				TagIDs:       []string{"tag-audio"},
+			},
+		},
+	}
+	commitBytes, _ := json.Marshal(commitReq)
+	resCommit, err := http.Post(ts.URL+"/api/commit", "application/json", bytes.NewReader(commitBytes))
+	if err != nil || resCommit.StatusCode != http.StatusOK {
+		t.Fatalf("commit failed: %v", err)
+	}
+	resCommit.Body.Close()
+
+	foundTaggedItem := false
+	for _, ent := range createdEntities {
+		if ent["name"] == "XLR Cable" {
+			tagIDs, _ := ent["tagIds"].([]any)
+			if len(tagIDs) == 1 && tagIDs[0] == "tag-audio" {
+				foundTaggedItem = true
+			}
+		}
+	}
+	if !foundTaggedItem {
+		t.Fatalf("expected created item to include tagIds, got %+v", createdEntities)
+	}
+}
+
+func TestServerAnalyzeAppliesExistingTagsAndRecommendsNewOnes(t *testing.T) {
+	hbMux := http.NewServeMux()
+	hbMux.HandleFunc("/api/v1/entity-types", func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode([]homebox.EntityType{
+			{ID: "type-tools", Name: "Tools", IsLocation: false},
+			{ID: "type-item", Name: "Item", IsLocation: false},
+		})
+	})
+	hbMux.HandleFunc("/api/v1/tags", func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode([]homebox.Tag{
+			{ID: "tag-hand", Name: "Hand Tools"},
+			{ID: "tag-audio", Name: "Audio"},
+		})
+	})
+	hbMux.HandleFunc("/api/v1/entities/tree", func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode([]any{})
+	})
+
+	hbServer := httptest.NewServer(hbMux)
+	defer hbServer.Close()
+
+	cfg := &config.Config{
+		Port:              "8000",
+		HomeboxURL:        hbServer.URL,
+		HomeboxPublicURL:  "https://homebox.example.com",
+		HomeboxAPIKey:     "hb-key",
+		AIModel:           "gemini-2.5-flash",
+		MaxImageDimension: 1600,
+		JPEGQuality:       85,
+	}
+	hbClient := homebox.NewClient(cfg.HomeboxURL, cfg.HomeboxPublicURL, cfg.HomeboxAPIKey, "", "")
+	mockAI := &mockVisionProvider{
+		result: &providers.RawVisionResult{
+			ContainerName:            "Mixed Bin",
+			RecommendedNewCategories: []string{},
+			RecommendedNewTags:       []string{"Hand Tools", "XLR", "Audio"},
+			Items: []providers.RawDetectedItem{
+				{
+					Name:                     "Adjustable Wrench",
+					Quantity:                 1,
+					Description:              "8 inch",
+					Category:                 "Tools",
+					FallbackExistingCategory: "Tools",
+					Tags:                     []string{"Hand Tools", "Workshop"},
+					Status:                   "new",
+					PhotoIndices:             []int{0},
+				},
+				{
+					Name:                     "XLR Cable",
+					Quantity:                 1,
+					Description:              "3m",
+					Category:                 "Item",
+					FallbackExistingCategory: "Item",
+					Tags:                     []string{"Audio", "XLR"},
+					Status:                   "new",
+					PhotoIndices:             []int{0},
+				},
+			},
+		},
+	}
+
+	appServer := New(cfg, hbClient, mockAI)
+	ts := httptest.NewServer(appServer.Handler())
+	defer ts.Close()
+
+	var bodyBuf bytes.Buffer
+	mw := multipart.NewWriter(&bodyBuf)
+	_ = mw.WriteField("mode", "new")
+	fw, _ := mw.CreateFormFile("files", "bin.jpg")
+	_, _ = fw.Write(makeTestJPEG())
+	_ = mw.Close()
+
+	resAnalyze, err := http.Post(ts.URL+"/api/analyze", mw.FormDataContentType(), &bodyBuf)
+	if err != nil || resAnalyze.StatusCode != http.StatusOK {
+		t.Fatalf("analyze failed: %v status=%v", err, resAnalyze.StatusCode)
+	}
+	var analyzeData struct {
+		RecommendedCategories []string        `json:"recommended_categories"`
+		RecommendedTags       []string        `json:"recommended_tags"`
+		Items                 []ProcessedItem `json:"items"`
+	}
+	if err := json.NewDecoder(resAnalyze.Body).Decode(&analyzeData); err != nil {
+		t.Fatalf("decode analyze: %v", err)
+	}
+	resAnalyze.Body.Close()
+
+	if len(mockAI.lastReq.ExistingTagNames) != 2 {
+		t.Fatalf("expected ExistingTagNames to be passed to the provider, got %v", mockAI.lastReq.ExistingTagNames)
+	}
+	if len(analyzeData.RecommendedCategories) != 0 {
+		t.Fatalf("did not expect new categories, got %v", analyzeData.RecommendedCategories)
+	}
+	if len(analyzeData.RecommendedTags) != 2 || analyzeData.RecommendedTags[0] != "XLR" || analyzeData.RecommendedTags[1] != "Workshop" {
+		t.Fatalf("expected recommended_tags [XLR Workshop], got %v", analyzeData.RecommendedTags)
+	}
+	if len(analyzeData.Items) != 2 {
+		t.Fatalf("expected 2 items, got %+v", analyzeData.Items)
+	}
+	if len(analyzeData.Items[0].Tags) != 1 || analyzeData.Items[0].Tags[0].Name != "Hand Tools" {
+		t.Fatalf("expected existing tag Hand Tools to auto-apply, got %+v", analyzeData.Items[0].Tags)
+	}
+	if len(analyzeData.Items[0].SuggestedTags) != 1 || analyzeData.Items[0].SuggestedTags[0] != "Workshop" {
+		t.Fatalf("expected suggested tag Workshop, got %v", analyzeData.Items[0].SuggestedTags)
+	}
+	if len(analyzeData.Items[1].Tags) != 1 || analyzeData.Items[1].Tags[0].Name != "Audio" {
+		t.Fatalf("expected existing tag Audio to auto-apply, got %+v", analyzeData.Items[1].Tags)
+	}
+	if len(analyzeData.Items[1].SuggestedTags) != 1 || analyzeData.Items[1].SuggestedTags[0] != "XLR" {
+		t.Fatalf("expected suggested tag XLR, got %v", analyzeData.Items[1].SuggestedTags)
+	}
 }

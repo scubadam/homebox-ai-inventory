@@ -72,6 +72,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/bootstrap", s.handleBootstrap)
 	mux.HandleFunc("GET /api/locations/lookup", s.handleLocationLookup)
 	mux.HandleFunc("POST /api/entity-types", s.handleCreateEntityType)
+	mux.HandleFunc("GET /api/tags", s.handleListTags)
+	mux.HandleFunc("POST /api/tags", s.handleCreateTag)
 	mux.HandleFunc("GET /api/attachment-proxy/{entity_id}/{attachment_id}", s.handleAttachmentProxy)
 	mux.HandleFunc("GET /api/session-crop/{session_id}/{crop_id}", s.handleSessionCrop)
 	mux.HandleFunc("GET /api/container-items/{container_id}", s.handleContainerItems)
@@ -256,6 +258,11 @@ func (s *Server) handleBootstrap(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadGateway, err.Error())
 		return
 	}
+	tags, err := s.hb.FetchTags(ctx)
+	if err != nil {
+		log.Printf("warning: could not load Homebox tags: %v", err)
+		tags = []homebox.Tag{}
+	}
 	provName := ""
 	if s.provider != nil {
 		provName = s.provider.Name()
@@ -269,6 +276,7 @@ func (s *Server) handleBootstrap(w http.ResponseWriter, r *http.Request) {
 		"locations":             locations,
 		"location_types":        typesData.Locations,
 		"item_types":            typesData.Items,
+		"tags":                  tags,
 		"ai_provider":           provName,
 		"ai_model":              s.cfg.AIModel,
 		"ai_timeout_seconds":    aiTimeoutSec,
@@ -348,6 +356,31 @@ func (s *Server) handleCreateEntityType(w http.ResponseWriter, r *http.Request) 
 	writeJSON(w, http.StatusOK, created)
 }
 
+func (s *Server) handleListTags(w http.ResponseWriter, r *http.Request) {
+	tags, err := s.hb.FetchTags(r.Context())
+	if err != nil {
+		writeError(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, tags)
+}
+
+func (s *Server) handleCreateTag(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Name string `json:"name"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || strings.TrimSpace(req.Name) == "" {
+		writeError(w, http.StatusBadRequest, "Valid tag name is required")
+		return
+	}
+	created, err := s.hb.FindOrCreateTag(r.Context(), req.Name)
+	if err != nil {
+		writeError(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, created)
+}
+
 func (s *Server) handleAttachmentProxy(w http.ResponseWriter, r *http.Request) {
 	entityID := r.PathValue("entity_id")
 	attachmentID := r.PathValue("attachment_id")
@@ -405,16 +438,18 @@ func (s *Server) handleContainerItems(w http.ResponseWriter, r *http.Request) {
 
 // ProcessedItem is the normalized item structure returned by /api/analyze to the PWA UI.
 type ProcessedItem struct {
-	Name         string  `json:"name"`
-	Quantity     int     `json:"quantity"`
-	Description  string  `json:"description"`
-	CategoryName string  `json:"categoryName"`
-	EntityTypeID string  `json:"entityTypeId"`
-	Status       string  `json:"status"`
-	ExistingID   *string `json:"existingId"`
-	PhotoIndices []int   `json:"photo_indices,omitempty"`
-	CropID       string  `json:"crop_id,omitempty"`
-	CropURL      string  `json:"crop_url,omitempty"`
+	Name          string        `json:"name"`
+	Quantity      int           `json:"quantity"`
+	Description   string        `json:"description"`
+	CategoryName  string        `json:"categoryName"`
+	EntityTypeID  string        `json:"entityTypeId"`
+	Status        string        `json:"status"`
+	ExistingID    *string       `json:"existingId"`
+	PhotoIndices  []int         `json:"photo_indices,omitempty"`
+	CropID        string        `json:"crop_id,omitempty"`
+	CropURL       string        `json:"crop_url,omitempty"`
+	Tags          []homebox.Tag `json:"tags,omitempty"`
+	SuggestedTags []string      `json:"suggestedTags,omitempty"`
 }
 
 func (s *Server) handleAnalyze(w http.ResponseWriter, r *http.Request) {
@@ -513,6 +548,18 @@ func (s *Server) handleAnalyze(w http.ResponseWriter, r *http.Request) {
 		typeNameToID[strings.ToLower(strings.TrimSpace(t.Name))] = t.ID
 	}
 
+	existingTags, err := s.hb.FetchTags(ctx)
+	if err != nil {
+		log.Printf("warning: could not load Homebox tags: %v", err)
+		existingTags = []homebox.Tag{}
+	}
+	existingTagNames := make([]string, 0, len(existingTags))
+	tagByName := make(map[string]homebox.Tag, len(existingTags))
+	for _, tag := range existingTags {
+		existingTagNames = append(existingTagNames, tag.Name)
+		tagByName[normalizeLabel(tag.Name)] = tag
+	}
+
 	var existingItemsList []homebox.ContainerItem
 	if mode == "update" && containerID != "" {
 		if details, err := s.hb.GetContainerDetails(ctx, containerID); err == nil {
@@ -526,6 +573,7 @@ func (s *Server) handleAnalyze(w http.ResponseWriter, r *http.Request) {
 		Mode:              mode,
 		Images:            optImages,
 		ExistingTypeNames: existingTypeNames,
+		ExistingTagNames:  existingTagNames,
 		ExistingItems:     existingItemsList,
 		IsolateItemPhotos: isolateItems,
 		Language:          language,
@@ -545,6 +593,11 @@ func (s *Server) handleAnalyze(w http.ResponseWriter, r *http.Request) {
 			recCats = append(recCats, cClean)
 			seenRec[cLower] = true
 		}
+	}
+
+	existingByID := make(map[string]homebox.ContainerItem, len(existingItemsList))
+	for _, ex := range existingItemsList {
+		existingByID[ex.ID] = ex
 	}
 
 	processedItems := make([]ProcessedItem, 0, len(parsed.Items))
@@ -611,17 +664,27 @@ func (s *Server) handleAnalyze(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 
+		var itemTags []homebox.Tag
+		if exID != nil {
+			if ex, ok := existingByID[*exID]; ok {
+				itemTags = append([]homebox.Tag{}, ex.Tags...)
+			}
+		}
+		itemTags, suggestedTags := applySuggestedTags(itemTags, item.Tags, tagByName)
+
 		processedItems = append(processedItems, ProcessedItem{
-			Name:         name,
-			Quantity:     qty,
-			Description:  item.Description,
-			CategoryName: catName,
-			EntityTypeID: entityTypeID,
-			Status:       status,
-			ExistingID:   exID,
-			PhotoIndices: validPIndices,
-			CropID:       cropID,
-			CropURL:      cropURL,
+			Name:          name,
+			Quantity:      qty,
+			Description:   item.Description,
+			CategoryName:  catName,
+			EntityTypeID:  entityTypeID,
+			Status:        status,
+			ExistingID:    exID,
+			PhotoIndices:  validPIndices,
+			CropID:        cropID,
+			CropURL:       cropURL,
+			Tags:          itemTags,
+			SuggestedTags: suggestedTags,
 		})
 	}
 
@@ -662,6 +725,7 @@ func (s *Server) handleAnalyze(w http.ResponseWriter, r *http.Request) {
 					EntityTypeID: ex.EntityTypeID,
 					Status:       "missing",
 					ExistingID:   &idCopy,
+					Tags:         ex.Tags,
 				})
 			}
 		}
@@ -678,6 +742,7 @@ func (s *Server) handleAnalyze(w http.ResponseWriter, r *http.Request) {
 		"cover_photo_index":      coverPhotoIndex,
 		"exterior_photo_indices": exteriorIndices,
 		"recommended_categories": recCats,
+		"recommended_tags":       collectRecommendedTags(parsed, tagByName),
 		"items":                  processedItems,
 		"missing_items":          missingItems,
 		"photo_count":            len(optImages),
@@ -686,16 +751,17 @@ func (s *Server) handleAnalyze(w http.ResponseWriter, r *http.Request) {
 
 // CommitItem represents a single reviewed item submitted to /api/commit.
 type CommitItem struct {
-	Name         string  `json:"name"`
-	Quantity     int     `json:"quantity"`
-	Description  string  `json:"description"`
-	EntityTypeID string  `json:"entityTypeId"`
-	Status       string  `json:"status"`
-	ExistingID   *string `json:"existingId"`
-	Action       string  `json:"action"` // "save", "delete", "ignore"
-	PhotoIndices []int   `json:"photo_indices"`
-	CropID       string  `json:"crop_id"`
-	AttachCrop   bool    `json:"attach_crop"`
+	Name         string   `json:"name"`
+	Quantity     int      `json:"quantity"`
+	Description  string   `json:"description"`
+	EntityTypeID string   `json:"entityTypeId"`
+	Status       string   `json:"status"`
+	ExistingID   *string  `json:"existingId"`
+	Action       string   `json:"action"` // "save", "delete", "ignore"
+	PhotoIndices []int    `json:"photo_indices"`
+	CropID       string   `json:"crop_id"`
+	AttachCrop   bool     `json:"attach_crop"`
+	TagIDs       []string `json:"tagIds"`
 }
 
 // CommitPayload represents the JSON body sent by the PWA to /api/commit.
@@ -761,6 +827,7 @@ func (s *Server) handleCommit(w http.ResponseWriter, r *http.Request) {
 				EntityTypeID: item.EntityTypeID,
 				Description:  item.Description,
 				Quantity:     qty,
+				TagIDs:       item.TagIDs,
 			})
 			if err != nil {
 				log.Printf("error creating item '%s': %v", item.Name, err)
@@ -914,12 +981,17 @@ func (s *Server) handleCommit(w http.ResponseWriter, r *http.Request) {
 			qty = 1
 		}
 		if exID != "" {
-			if err := s.hb.UpdateEntity(ctx, exID, homebox.EntityInput{
+			updateInput := homebox.EntityInput{
 				Name:         strings.TrimSpace(item.Name),
 				Quantity:     qty,
 				EntityTypeID: item.EntityTypeID,
 				Description:  item.Description,
-			}); err == nil {
+			}
+			if item.TagIDs != nil {
+				updateInput.ReplaceTags = true
+				updateInput.TagIDs = item.TagIDs
+			}
+			if err := s.hb.UpdateEntity(ctx, exID, updateInput); err == nil {
 				updatedCount++
 				if s.uploadItemCrop(ctx, exID, session, item) {
 					uploadedPhotosCount++
@@ -937,6 +1009,7 @@ func (s *Server) handleCommit(w http.ResponseWriter, r *http.Request) {
 			EntityTypeID: item.EntityTypeID,
 			Description:  item.Description,
 			Quantity:     qty,
+			TagIDs:       item.TagIDs,
 		}); err == nil {
 			createdCount++
 			if s.uploadItemCrop(ctx, createdItemID, session, item) {
@@ -1026,4 +1099,77 @@ func (s *Server) deleteSession(id string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	delete(s.sessions, id)
+}
+
+func normalizeLabel(name string) string {
+	return strings.ToLower(strings.TrimSpace(name))
+}
+
+func tagAlreadyPresent(tags []homebox.Tag, candidate homebox.Tag) bool {
+	wantID := strings.TrimSpace(candidate.ID)
+	wantName := normalizeLabel(candidate.Name)
+	for _, tag := range tags {
+		if wantID != "" && tag.ID == wantID {
+			return true
+		}
+		if wantName != "" && normalizeLabel(tag.Name) == wantName {
+			return true
+		}
+	}
+	return false
+}
+
+// applySuggestedTags auto-applies AI tag names that already exist in Homebox and
+// returns genuinely new names as suggestions. Existing item tags are preserved.
+func applySuggestedTags(existing []homebox.Tag, suggested []string, tagByName map[string]homebox.Tag) ([]homebox.Tag, []string) {
+	itemTags := append([]homebox.Tag{}, existing...)
+	newNames := []string{}
+	seenNew := make(map[string]bool)
+	for _, raw := range suggested {
+		name := strings.TrimSpace(raw)
+		key := normalizeLabel(name)
+		if key == "" {
+			continue
+		}
+		if tag, ok := tagByName[key]; ok {
+			if !tagAlreadyPresent(itemTags, tag) {
+				itemTags = append(itemTags, tag)
+			}
+			continue
+		}
+		if !seenNew[key] {
+			newNames = append(newNames, name)
+			seenNew[key] = true
+		}
+	}
+	return itemTags, newNames
+}
+
+func collectRecommendedTags(parsed *providers.RawVisionResult, tagByName map[string]homebox.Tag) []string {
+	recTags := []string{}
+	seen := make(map[string]bool)
+	add := func(raw string) {
+		name := strings.TrimSpace(raw)
+		key := normalizeLabel(name)
+		if key == "" || seen[key] {
+			return
+		}
+		if _, exists := tagByName[key]; exists {
+			return
+		}
+		recTags = append(recTags, name)
+		seen[key] = true
+	}
+	if parsed == nil {
+		return recTags
+	}
+	for _, name := range parsed.RecommendedNewTags {
+		add(name)
+	}
+	for _, item := range parsed.Items {
+		for _, name := range item.Tags {
+			add(name)
+		}
+	}
+	return recTags
 }

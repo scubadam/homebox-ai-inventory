@@ -248,10 +248,21 @@
     <!-- Recommended Categories Banner (If AI suggests new ones) -->
     <div id="recommendedCategoriesBanner" class="hidden bg-indigo-950/60 border border-indigo-800/80 rounded-2xl p-4 space-y-2">
       <div class="flex items-center space-x-2 text-indigo-400 text-xs font-bold uppercase tracking-wider">
-        <span data-i18n="rec_cats.title">💡 Suggested New Categories</span>
+        <span data-i18n="rec_cats.title">💡 Suggested new categories</span>
       </div>
-      <p class="text-xs text-indigo-200" id="recCategoriesProviderText">AI detected items that might deserve their own category:</p>
+      <p class="text-xs text-indigo-200" id="recCategoriesProviderText">AI found items that may need a new category.</p>
       <div id="recCatsList" class="flex flex-wrap gap-2 pt-1">
+        <!-- Badges injected here -->
+      </div>
+    </div>
+
+    <!-- Recommended Tags Banner (If AI suggests new tags) -->
+    <div id="recommendedTagsBanner" class="hidden bg-violet-950/60 border border-violet-800/80 rounded-2xl p-4 space-y-2">
+      <div class="flex items-center space-x-2 text-violet-400 text-xs font-bold uppercase tracking-wider">
+        <span data-i18n="rec_tags.title">🏷️ Suggested new tags</span>
+      </div>
+      <p class="text-xs text-violet-200" id="recTagsProviderText">AI suggested tags that are not in Homebox yet.</p>
+      <div id="recTagsList" class="flex flex-wrap gap-2 pt-1">
         <!-- Badges injected here -->
       </div>
     </div>
@@ -356,7 +367,7 @@
   </div>
 
   <script>
-    const { escapeHtml, formatProviderDisplayName, formatLanguageLabel, extractUUIDFromCode, filterLocations: filterLocationsList } = window.AppHelpers;
+    const { escapeHtml, formatProviderDisplayName, formatLanguageLabel, extractUUIDFromCode, filterLocations: filterLocationsList, findTagByName, rememberTag, parseTagList, mergeTags, filterAvailableTags, normalizeTagName } = window.AppHelpers;
     const { createTranslator, detectPreferredLocale } = window.AppI18n;
 
     const UI_LOCALE_STORAGE_KEY = 'uiLanguage';
@@ -430,6 +441,7 @@
       language: '',
       locationTypes: [],
       itemTypes: [],
+      tags: [],
       aiProvider: 'AI',
       aiModel: '',
       aiTimeoutSeconds: 60,
@@ -461,6 +473,10 @@
       const recBannerText = document.getElementById('recCategoriesProviderText');
       if (recBannerText) {
         recBannerText.innerText = t('rec_cats.subtitle', { provider: name });
+      }
+      const recTagsText = document.getElementById('recTagsProviderText');
+      if (recTagsText) {
+        recTagsText.innerText = t('rec_tags.subtitle', { provider: name });
       }
     }
 
@@ -546,6 +562,7 @@
         appState.locations = data.locations || [];
         appState.locationTypes = data.location_types || [];
         appState.itemTypes = data.item_types || [];
+        appState.tags = data.tags || [];
         if (data.ai_provider) {
           appState.aiProvider = data.ai_provider;
         }
@@ -1167,7 +1184,7 @@
         document.getElementById('scanningIndicator').classList.add('hidden');
         document.getElementById('photosTray').classList.remove('hidden');
         document.getElementById('reviewSection').classList.add('hidden');
-        document.getElementById('recommendedCategoriesBanner').classList.add('hidden');
+        hideSuggestionBanners();
         document.getElementById('successCard').classList.add('hidden');
       } catch (err) {
         document.getElementById('scanningIndicator').classList.add('hidden');
@@ -1449,6 +1466,7 @@
         }
 
         renderRecommendedCategories(data.recommended_categories || []);
+        renderRecommendedTags(data.recommended_tags || []);
         renderItems(data.items || [], data.missing_items || []);
         renderReviewPhotosSummary();
 
@@ -1467,6 +1485,11 @@
     }
     const scanWithGemini = triggerScan; // backward-compatibility alias
 
+    function hideSuggestionBanners() {
+      document.getElementById('recommendedCategoriesBanner').classList.add('hidden');
+      document.getElementById('recommendedTagsBanner').classList.add('hidden');
+    }
+
     function renderRecommendedCategories(recCats) {
       const banner = document.getElementById('recommendedCategoriesBanner');
       const list = document.getElementById('recCatsList');
@@ -1477,11 +1500,29 @@
       banner.classList.remove('hidden');
       list.innerHTML = '';
       recCats.forEach(catName => {
-        const btn = document.createElement('button');
-        btn.className = 'text-xs bg-indigo-900/90 hover:bg-indigo-800 text-indigo-200 border border-indigo-700 px-3 py-1.5 rounded-lg flex items-center space-x-1.5 transition';
-        btn.innerHTML = `<span>${escapeHtml(t('rec_cats.create_btn', { name: catName }))}</span>`;
-        btn.onclick = () => createQuickCategory(catName, btn);
-        list.appendChild(btn);
+        const catBtn = document.createElement('button');
+        catBtn.className = 'text-xs bg-indigo-900/90 hover:bg-indigo-800 text-indigo-200 border border-indigo-700 px-3 py-1.5 rounded-lg flex items-center space-x-1.5 transition';
+        catBtn.innerHTML = `<span>${escapeHtml(t('rec_cats.create_btn', { name: catName }))}</span>`;
+        catBtn.onclick = () => createQuickCategory(catName, catBtn);
+        list.appendChild(catBtn);
+      });
+    }
+
+    function renderRecommendedTags(recTags) {
+      const banner = document.getElementById('recommendedTagsBanner');
+      const list = document.getElementById('recTagsList');
+      if (!recTags || recTags.length === 0) {
+        banner.classList.add('hidden');
+        return;
+      }
+      banner.classList.remove('hidden');
+      list.innerHTML = '';
+      recTags.forEach(tagName => {
+        const tagBtn = document.createElement('button');
+        tagBtn.className = 'text-xs bg-violet-900/90 hover:bg-violet-800 text-violet-200 border border-violet-700 px-3 py-1.5 rounded-lg flex items-center space-x-1.5 transition';
+        tagBtn.innerHTML = `<span>${escapeHtml(t('rec_cats.add_tag_btn', { name: tagName }))}</span>`;
+        tagBtn.onclick = () => createQuickTag(tagName, tagBtn);
+        list.appendChild(tagBtn);
       });
     }
 
@@ -1523,6 +1564,180 @@
       }
     }
 
+    function getRowTags(row) {
+      return parseTagList(row.dataset.tags || '[]');
+    }
+
+    function getRowSuggestedTags(row) {
+      return parseTagList(row.dataset.suggestedTags || '[]');
+    }
+
+    function setRowTags(row, tags) {
+      row.dataset.tags = JSON.stringify(mergeTags([], tags));
+      renderRowTags(row);
+    }
+
+    function addTagToRow(row, tag) {
+      setRowTags(row, mergeTags(getRowTags(row), [tag]));
+    }
+
+    function renderRowTags(row) {
+      const wrap = row.querySelector('.item-tags');
+      if (!wrap) return;
+      const tags = getRowTags(row);
+      wrap.innerHTML = '';
+      wrap.classList.remove('hidden');
+      tags.forEach(tag => {
+        const chip = document.createElement('span');
+        chip.className = 'inline-flex items-center space-x-1 text-[10px] bg-violet-950 text-violet-200 border border-violet-800 px-2 py-0.5 rounded-lg';
+        chip.innerHTML = `<span>${escapeHtml(tag.name || '')}</span>`;
+        const removeBtn = document.createElement('button');
+        removeBtn.type = 'button';
+        removeBtn.className = 'text-violet-400 hover:text-white';
+        removeBtn.setAttribute('aria-label', t('step3.remove_tag', { name: tag.name || '' }));
+        removeBtn.innerText = '×';
+        removeBtn.onclick = () => {
+          setRowTags(row, getRowTags(row).filter(existing => existing.id !== tag.id));
+        };
+        chip.appendChild(removeBtn);
+        wrap.appendChild(chip);
+      });
+      if (row.dataset.status !== 'missing') {
+        const addBtn = document.createElement('button');
+        addBtn.type = 'button';
+        addBtn.className = 'item-add-tag text-[10px] bg-slate-800 hover:bg-slate-700 text-violet-300 border border-violet-800/80 px-2 py-0.5 rounded-lg';
+        addBtn.innerText = t('step3.add_tag');
+        addBtn.onclick = () => toggleTagPicker(row);
+        wrap.appendChild(addBtn);
+      }
+    }
+
+    function closeAllTagPickers(exceptRow) {
+      document.querySelectorAll('#itemsList .item-tag-picker').forEach(picker => {
+        if (!exceptRow || picker.parentElement !== exceptRow) {
+          picker.classList.add('hidden');
+          picker.innerHTML = '';
+        }
+      });
+    }
+
+    async function refreshTagsFromServer() {
+      const res = await fetch('/api/tags');
+      if (!res.ok) throw new Error(t('alert.list_tags_failed'));
+      const tags = await res.json();
+      appState.tags = Array.isArray(tags) ? tags : [];
+    }
+
+    async function ensureTagByName(tagName) {
+      let tag = findTagByName(appState.tags, tagName);
+      if (tag) return tag;
+      const res = await fetch('/api/tags', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: tagName })
+      });
+      if (!res.ok) throw new Error(t('alert.create_tag_failed'));
+      tag = await res.json();
+      appState.tags = rememberTag(appState.tags, tag);
+      return tag;
+    }
+
+    function renderTagPicker(row, query = '') {
+      const picker = row.querySelector('.item-tag-picker');
+      if (!picker) return;
+      picker.classList.remove('hidden');
+      picker.innerHTML = '';
+
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.className = 'item-tag-input w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-violet-500';
+      input.placeholder = t('step3.tag_search_placeholder');
+      input.value = query;
+      input.oninput = () => renderTagPicker(row, input.value);
+      picker.appendChild(input);
+
+      const options = document.createElement('div');
+      options.className = 'flex flex-wrap gap-1.5';
+      const available = filterAvailableTags(appState.tags, getRowTags(row), query);
+      available.forEach(tag => {
+        const opt = document.createElement('button');
+        opt.type = 'button';
+        opt.className = 'text-[10px] bg-violet-950 hover:bg-violet-900 text-violet-200 border border-violet-800 px-2 py-0.5 rounded-lg';
+        opt.innerText = tag.name || '';
+        opt.onclick = () => {
+          addTagToRow(row, tag);
+          closeAllTagPickers();
+        };
+        options.appendChild(opt);
+      });
+
+      const typed = (query || '').trim();
+      if (typed && !findTagByName(appState.tags, typed) && !findTagByName(getRowTags(row), typed)) {
+        const createBtn = document.createElement('button');
+        createBtn.type = 'button';
+        createBtn.className = 'text-[10px] bg-violet-900 hover:bg-violet-800 text-violet-100 border border-violet-700 px-2 py-0.5 rounded-lg';
+        createBtn.innerText = t('step3.create_tag_named', { name: typed });
+        createBtn.onclick = async () => {
+          try {
+            const tag = await ensureTagByName(typed);
+            addTagToRow(row, tag);
+            closeAllTagPickers();
+          } catch (err) {
+            alert(err.message);
+          }
+        };
+        options.appendChild(createBtn);
+      } else if (available.length === 0) {
+        const empty = document.createElement('span');
+        empty.className = 'text-[10px] text-slate-500';
+        empty.innerText = t('step3.no_matching_tags');
+        options.appendChild(empty);
+      }
+      picker.appendChild(options);
+      input.focus();
+      input.setSelectionRange(input.value.length, input.value.length);
+    }
+
+    async function toggleTagPicker(row) {
+      const picker = row.querySelector('.item-tag-picker');
+      if (!picker) return;
+      if (!picker.classList.contains('hidden')) {
+        closeAllTagPickers();
+        return;
+      }
+      closeAllTagPickers(row);
+      try {
+        await refreshTagsFromServer();
+      } catch (err) {
+        alert(err.message);
+      }
+      renderTagPicker(row, '');
+    }
+
+    function addTagToMatchingRows(tag, tagName) {
+      const want = normalizeTagName(tagName);
+      const rows = Array.from(document.querySelectorAll('#itemsList > div[data-status]'))
+        .filter(row => row.dataset.status !== 'missing');
+      const matching = rows.filter(row => getRowSuggestedTags(row).some(name => normalizeTagName(name) === want));
+      const targets = matching.length > 0 ? matching : rows;
+      targets.forEach(row => addTagToRow(row, tag));
+    }
+
+    async function createQuickTag(tagName, triggerBtn) {
+      triggerBtn.disabled = true;
+      triggerBtn.innerText = t('rec_cats.tagging');
+      try {
+        const tag = await ensureTagByName(tagName);
+        addTagToMatchingRows(tag, tagName);
+        triggerBtn.className = 'text-xs bg-emerald-950 text-emerald-400 border border-emerald-800 px-3 py-1.5 rounded-lg font-medium';
+        triggerBtn.innerText = t('rec_cats.tagged', { name: tagName });
+      } catch (err) {
+        alert(err.message);
+        triggerBtn.disabled = false;
+        triggerBtn.innerText = t('rec_cats.add_tag_btn', { name: tagName });
+      }
+    }
+
     function renderItems(items, missingItems = []) {
       const container = document.getElementById('itemsList');
       container.innerHTML = '';
@@ -1538,7 +1753,9 @@
           item.categoryName,
           item.photo_indices || [],
           item.crop_id || '',
-          item.crop_url || ''
+          item.crop_url || '',
+          item.tags || [],
+          item.suggestedTags || []
         );
       });
 
@@ -1550,14 +1767,14 @@
         container.appendChild(divider);
 
         missingItems.forEach(item => {
-          addItemRow(item.name, item.quantity, item.entityTypeId, item.description, 'missing', item.existingId, item.categoryName);
+          addItemRow(item.name, item.quantity, item.entityTypeId, item.description, 'missing', item.existingId, item.categoryName, [], '', '', item.tags || [], item.suggestedTags || []);
         });
       }
 
       updateItemCount();
     }
 
-    function addItemRow(name = '', qty = 1, typeId = '', desc = '', status = 'new', existingId = null, categoryName = '', photoIndices = [], cropId = '', cropUrl = '') {
+    function addItemRow(name = '', qty = 1, typeId = '', desc = '', status = 'new', existingId = null, categoryName = '', photoIndices = [], cropId = '', cropUrl = '', tags = [], suggestedTags = []) {
       const container = document.getElementById('itemsList');
       const rowId = 'item_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4);
 
@@ -1591,6 +1808,8 @@
       div.dataset.action = status === 'missing' ? 'ignore' : 'save'; // default ignore for missing unless toggled
       div.dataset.photoIndices = JSON.stringify(validPhotoIndices);
       div.dataset.cropId = cropId || '';
+      div.dataset.tags = JSON.stringify(Array.isArray(tags) ? tags : []);
+      div.dataset.suggestedTags = JSON.stringify(Array.isArray(suggestedTags) ? suggestedTags : []);
       div.className = `${cardBg} border rounded-xl p-3 space-y-2`;
 
       let actionControl = '';
@@ -1669,11 +1888,14 @@
           </select>
         </div>
         <input type="text" class="item-desc w-full bg-transparent text-xs text-slate-400 placeholder-slate-600 focus:outline-none" value="${escapeHtml(desc)}" placeholder="${escapeHtml(t('step3.item_desc_placeholder'))}">
+        <div class="item-tags flex flex-wrap items-center gap-1.5"></div>
+        <div class="item-tag-picker hidden space-y-1.5"></div>
         ${actionControl}
         ${cropControl}
         ${photoAttachmentControl}
       `;
       container.appendChild(div);
+      renderRowTags(div);
       updateItemCount();
     }
 
@@ -1911,6 +2133,7 @@
         const cropId = row.dataset.cropId || '';
         const attachCropEl = row.querySelector('.item-attach-crop');
         const attachCrop = attachCropEl ? attachCropEl.checked : false;
+        const tagIds = getRowTags(row).map(tag => tag.id).filter(Boolean);
 
         if (name || action === 'delete') {
           items.push({
@@ -1923,7 +2146,8 @@
             action: action,
             photo_indices: photoIndices,
             crop_id: cropId,
-            attach_crop: attachCrop
+            attach_crop: attachCrop,
+            tagIds: tagIds
           });
         }
       });
@@ -1960,7 +2184,7 @@
         document.getElementById('reviewSection').classList.add('hidden');
         document.getElementById('photosTray').classList.add('hidden');
         document.getElementById('existingPhotosSection').classList.add('hidden');
-        document.getElementById('recommendedCategoriesBanner').classList.add('hidden');
+        hideSuggestionBanners();
         const sc = document.getElementById('successCard');
 
         if (appState.mode === 'add') {
@@ -1994,7 +2218,7 @@
       document.getElementById('photosTray').classList.add('hidden');
       document.getElementById('existingPhotosSection').classList.add('hidden');
       document.getElementById('reviewSection').classList.add('hidden');
-      document.getElementById('recommendedCategoriesBanner').classList.add('hidden');
+      hideSuggestionBanners();
       document.getElementById('containerName').value = '';
       document.getElementById('itemsList').innerHTML = '';
       const cam = document.getElementById('cameraInput');

@@ -160,3 +160,113 @@ func TestLiveHomeboxE2E(t *testing.T) {
 	_ = hb.DeleteEntity(ctx, containerID)
 	t.Logf("Successfully executed Homebox live E2E integration test against %s", baseURL)
 }
+
+func TestLiveHomeboxTagsCreateAttachAndUpdate(t *testing.T) {
+	baseURL := getTestHomeboxURL()
+
+	client := &http.Client{Timeout: 3 * time.Second}
+	resp, err := client.Get(baseURL + "/manifest.json")
+	if err != nil {
+		resp, err = client.Get(baseURL + "/")
+	}
+	if err != nil {
+		t.Skipf("Live Homebox instance not reachable at %s, skipping integration test: %v", baseURL, err)
+	}
+	if resp != nil {
+		resp.Body.Close()
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	uniqueID := time.Now().UnixNano()
+	testEmail := fmt.Sprintf("tags-%d@example.com", uniqueID)
+	testPassword := "TestPassword123!"
+	regPayload := map[string]string{
+		"email":    testEmail,
+		"name":     "Tag Integration Test Runner",
+		"password": testPassword,
+	}
+	regBody, _ := json.Marshal(regPayload)
+	regReq, _ := http.NewRequestWithContext(ctx, http.MethodPost, baseURL+"/api/v1/users/register", bytes.NewReader(regBody))
+	regReq.Header.Set("Content-Type", "application/json")
+	regResp, err := client.Do(regReq)
+	if err != nil {
+		t.Fatalf("failed to call user registration: %v", err)
+	}
+	regResp.Body.Close()
+
+	hb := homebox.NewClient(baseURL, baseURL, "", testEmail, testPassword)
+
+	itemType, err := hb.CreateEntityType(ctx, fmt.Sprintf("Tag Item %d", uniqueID), false)
+	if err != nil {
+		t.Fatalf("CreateEntityType failed: %v", err)
+	}
+
+	tagA, err := hb.FindOrCreateTag(ctx, fmt.Sprintf("Audio %d", uniqueID))
+	if err != nil {
+		t.Fatalf("FindOrCreateTag create failed: %v", err)
+	}
+	reused, err := hb.FindOrCreateTag(ctx, strings.ToLower(tagA.Name))
+	if err != nil {
+		t.Fatalf("FindOrCreateTag reuse failed: %v", err)
+	}
+	if reused.ID != tagA.ID {
+		t.Fatalf("expected case-insensitive tag reuse, got %+v want %s", reused, tagA.ID)
+	}
+
+	itemID, err := hb.CreateEntity(ctx, homebox.EntityInput{
+		Name:         "XLR Cable",
+		EntityTypeID: itemType.ID,
+		Quantity:     1,
+		TagIDs:       []string{tagA.ID},
+	})
+	if err != nil {
+		t.Fatalf("CreateEntity with tags failed: %v", err)
+	}
+	t.Cleanup(func() { _ = hb.DeleteEntity(context.Background(), itemID) })
+
+	got, err := hb.GetEntityTags(ctx, itemID)
+	if err != nil {
+		t.Fatalf("GetEntityTags failed: %v", err)
+	}
+	if len(got) != 1 || got[0].ID != tagA.ID {
+		t.Fatalf("expected created item to keep tag %s, got %+v", tagA.ID, got)
+	}
+
+	if err := hb.UpdateEntity(ctx, itemID, homebox.EntityInput{
+		Name:         "XLR Cable 3m",
+		EntityTypeID: itemType.ID,
+		Quantity:     1,
+	}); err != nil {
+		t.Fatalf("UpdateEntity preserve tags failed: %v", err)
+	}
+	preserved, err := hb.GetEntityTags(ctx, itemID)
+	if err != nil {
+		t.Fatalf("GetEntityTags after preserve update failed: %v", err)
+	}
+	if len(preserved) != 1 || preserved[0].ID != tagA.ID {
+		t.Fatalf("expected update without ReplaceTags to preserve tags, got %+v", preserved)
+	}
+
+	tagB, err := hb.FindOrCreateTag(ctx, fmt.Sprintf("XLR %d", uniqueID))
+	if err != nil {
+		t.Fatalf("FindOrCreateTag second tag failed: %v", err)
+	}
+	if err := hb.UpdateEntity(ctx, itemID, homebox.EntityInput{
+		Name:         "XLR Cable 3m",
+		EntityTypeID: itemType.ID,
+		Quantity:     1,
+		ReplaceTags:  true,
+		TagIDs:       []string{tagA.ID, tagB.ID},
+	}); err != nil {
+		t.Fatalf("UpdateEntity replace tags failed: %v", err)
+	}
+	replaced, err := hb.GetEntityTags(ctx, itemID)
+	if err != nil {
+		t.Fatalf("GetEntityTags after replace failed: %v", err)
+	}
+	if len(replaced) != 2 {
+		t.Fatalf("expected 2 tags after replace, got %+v", replaced)
+	}
+}

@@ -506,3 +506,180 @@ func TestServerExteriorCoverAgainstLiveHomebox(t *testing.T) {
 
 	t.Logf("Successfully verified live Homebox exterior cover (%s) on %s", primaryTitle, commitResult.ContainerID)
 }
+
+func TestServerTagsCreateCommitAndUpdateAgainstLiveHomebox(t *testing.T) {
+	hbClient, ts, uniqueID := setupLiveServerForTest(t, &deterministicVisionProvider{})
+
+	tagName := fmt.Sprintf("Live Tag %d", uniqueID)
+	createBody, _ := json.Marshal(map[string]string{"name": tagName})
+	resCreate, err := http.Post(ts.URL+"/api/tags", "application/json", bytes.NewReader(createBody))
+	if err != nil || resCreate.StatusCode != http.StatusOK {
+		t.Fatalf("create tag failed: %v status=%v", err, resCreate.StatusCode)
+	}
+	var createdTag homebox.Tag
+	_ = json.NewDecoder(resCreate.Body).Decode(&createdTag)
+	resCreate.Body.Close()
+	if createdTag.ID == "" || createdTag.Name != tagName {
+		t.Fatalf("unexpected created tag: %+v", createdTag)
+	}
+
+	resList, err := http.Get(ts.URL + "/api/tags")
+	if err != nil || resList.StatusCode != http.StatusOK {
+		t.Fatalf("list tags failed: %v", err)
+	}
+	var listed []homebox.Tag
+	_ = json.NewDecoder(resList.Body).Decode(&listed)
+	resList.Body.Close()
+	found := false
+	for _, tag := range listed {
+		if tag.ID == createdTag.ID {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("created tag %s missing from GET /api/tags: %+v", createdTag.ID, listed)
+	}
+
+	typeReq := map[string]any{"name": fmt.Sprintf("Live Tag Type %d", uniqueID), "isLocation": false}
+	typeBody, _ := json.Marshal(typeReq)
+	resType, err := http.Post(ts.URL+"/api/entity-types", "application/json", bytes.NewReader(typeBody))
+	if err != nil || resType.StatusCode != http.StatusOK {
+		t.Fatalf("create entity type failed: %v", err)
+	}
+	var createdType homebox.EntityType
+	_ = json.NewDecoder(resType.Body).Decode(&createdType)
+	resType.Body.Close()
+
+	var formBuf bytes.Buffer
+	mw := multipart.NewWriter(&formBuf)
+	_ = mw.WriteField("mode", "new")
+	fw, _ := mw.CreateFormFile("files", "caliper.jpg")
+	_, _ = fw.Write(makeTestJPEG())
+	_ = mw.Close()
+	resAnalyze, err := http.Post(ts.URL+"/api/analyze", mw.FormDataContentType(), &formBuf)
+	if err != nil || resAnalyze.StatusCode != http.StatusOK {
+		t.Fatalf("analyze failed: %v", err)
+	}
+	var analyzeResult struct {
+		SessionID     string                 `json:"session_id"`
+		ContainerName string                 `json:"container_name"`
+		Items         []server.ProcessedItem `json:"items"`
+	}
+	_ = json.NewDecoder(resAnalyze.Body).Decode(&analyzeResult)
+	resAnalyze.Body.Close()
+	if analyzeResult.SessionID == "" || len(analyzeResult.Items) == 0 {
+		t.Fatalf("invalid analyze result: %+v", analyzeResult)
+	}
+
+	commitPayload := server.CommitPayload{
+		SessionID:     analyzeResult.SessionID,
+		Mode:          "new",
+		ContainerName: analyzeResult.ContainerName,
+		Items: []server.CommitItem{
+			{
+				Name:         analyzeResult.Items[0].Name,
+				Quantity:     analyzeResult.Items[0].Quantity,
+				Description:  analyzeResult.Items[0].Description,
+				EntityTypeID: createdType.ID,
+				Status:       "new",
+				Action:       "save",
+				PhotoIndices: []int{0},
+				TagIDs:       []string{createdTag.ID},
+			},
+		},
+	}
+	commitBytes, _ := json.Marshal(commitPayload)
+	resCommit, err := http.Post(ts.URL+"/api/commit", "application/json", bytes.NewReader(commitBytes))
+	if err != nil || resCommit.StatusCode != http.StatusOK {
+		t.Fatalf("commit failed: %v", err)
+	}
+	var commitResult struct {
+		Success      bool   `json:"success"`
+		ContainerID  string `json:"container_id"`
+		CreatedCount int    `json:"created_count"`
+	}
+	_ = json.NewDecoder(resCommit.Body).Decode(&commitResult)
+	resCommit.Body.Close()
+	if !commitResult.Success || commitResult.CreatedCount != 1 {
+		t.Fatalf("unexpected commit result: %+v", commitResult)
+	}
+	t.Cleanup(func() {
+		_ = hbClient.DeleteEntity(context.Background(), commitResult.ContainerID)
+	})
+
+	details, err := hbClient.GetContainerDetails(context.Background(), commitResult.ContainerID)
+	if err != nil {
+		t.Fatalf("GetContainerDetails failed: %v", err)
+	}
+	if len(details.Items) != 1 {
+		t.Fatalf("expected 1 committed item, got %+v", details.Items)
+	}
+	itemID := details.Items[0].ID
+	gotTags, err := hbClient.GetEntityTags(context.Background(), itemID)
+	if err != nil {
+		t.Fatalf("GetEntityTags failed: %v", err)
+	}
+	if len(gotTags) != 1 || gotTags[0].ID != createdTag.ID {
+		t.Fatalf("expected committed item to have tag %s, got %+v", createdTag.ID, gotTags)
+	}
+
+	secondTagBody, _ := json.Marshal(map[string]string{"name": fmt.Sprintf("Live Tag B %d", uniqueID)})
+	resSecond, err := http.Post(ts.URL+"/api/tags", "application/json", bytes.NewReader(secondTagBody))
+	if err != nil || resSecond.StatusCode != http.StatusOK {
+		t.Fatalf("create second tag failed: %v", err)
+	}
+	var secondTag homebox.Tag
+	_ = json.NewDecoder(resSecond.Body).Decode(&secondTag)
+	resSecond.Body.Close()
+
+	var updateForm bytes.Buffer
+	updateMW := multipart.NewWriter(&updateForm)
+	_ = updateMW.WriteField("mode", "new")
+	updateFW, _ := updateMW.CreateFormFile("files", "caliper.jpg")
+	_, _ = updateFW.Write(makeTestJPEG())
+	_ = updateMW.Close()
+	resAnalyzeUpdate, err := http.Post(ts.URL+"/api/analyze", updateMW.FormDataContentType(), &updateForm)
+	if err != nil || resAnalyzeUpdate.StatusCode != http.StatusOK {
+		t.Fatalf("second analyze failed: %v", err)
+	}
+	var updateAnalyze struct {
+		SessionID string `json:"session_id"`
+	}
+	_ = json.NewDecoder(resAnalyzeUpdate.Body).Decode(&updateAnalyze)
+	resAnalyzeUpdate.Body.Close()
+
+	existingID := itemID
+	updatePayload := server.CommitPayload{
+		SessionID:     updateAnalyze.SessionID,
+		Mode:          "update",
+		ContainerID:   &commitResult.ContainerID,
+		ContainerName: analyzeResult.ContainerName,
+		Items: []server.CommitItem{
+			{
+				Name:         details.Items[0].Name,
+				Quantity:     details.Items[0].Quantity,
+				Description:  details.Items[0].Description,
+				EntityTypeID: createdType.ID,
+				Status:       "matched",
+				ExistingID:   &existingID,
+				Action:       "save",
+				TagIDs:       []string{createdTag.ID, secondTag.ID},
+			},
+		},
+	}
+	updateBytes, _ := json.Marshal(updatePayload)
+	resUpdate, err := http.Post(ts.URL+"/api/commit", "application/json", bytes.NewReader(updateBytes))
+	if err != nil || resUpdate.StatusCode != http.StatusOK {
+		t.Fatalf("update commit failed: %v", err)
+	}
+	resUpdate.Body.Close()
+
+	updatedTags, err := hbClient.GetEntityTags(context.Background(), itemID)
+	if err != nil {
+		t.Fatalf("GetEntityTags after update failed: %v", err)
+	}
+	if len(updatedTags) != 2 {
+		t.Fatalf("expected 2 tags after update commit, got %+v", updatedTags)
+	}
+}

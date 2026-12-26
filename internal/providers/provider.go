@@ -21,6 +21,7 @@ type AnalyzeRequest struct {
 	Mode              string // "new", "update", "add"
 	Images            []ImageInput
 	ExistingTypeNames []string
+	ExistingTagNames  []string
 	ExistingItems     []homebox.ContainerItem
 	IsolateItemPhotos bool
 	// Language is the resolved output language label (e.g. "German (Deutsch)").
@@ -30,16 +31,17 @@ type AnalyzeRequest struct {
 
 // RawDetectedItem represents an item returned by the AI model's structured JSON output.
 type RawDetectedItem struct {
-	Name                     string  `json:"name"`
-	Quantity                 int     `json:"quantity"`
-	Description              string  `json:"description"`
-	Category                 string  `json:"category"`
-	FallbackExistingCategory string  `json:"fallback_existing_category"`
-	Status                   string  `json:"status"`
-	ExistingID               *string `json:"existing_id"`
-	PhotoIndices             []int   `json:"photo_indices"`
-	Box2D                    []int   `json:"box_2d,omitempty"`
-	CropPhotoIndex           *int    `json:"crop_photo_index,omitempty"`
+	Name                     string   `json:"name"`
+	Quantity                 int      `json:"quantity"`
+	Description              string   `json:"description"`
+	Category                 string   `json:"category"`
+	FallbackExistingCategory string   `json:"fallback_existing_category"`
+	Status                   string   `json:"status"`
+	ExistingID               *string  `json:"existing_id"`
+	PhotoIndices             []int    `json:"photo_indices"`
+	Tags                     []string `json:"tags"`
+	Box2D                    []int    `json:"box_2d,omitempty"`
+	CropPhotoIndex           *int     `json:"crop_photo_index,omitempty"`
 }
 
 type rawDetectedItemAux struct {
@@ -51,6 +53,7 @@ type rawDetectedItemAux struct {
 	Status                   string          `json:"status"`
 	ExistingID               json.RawMessage `json:"existing_id"`
 	PhotoIndices             []int           `json:"photo_indices"`
+	Tags                     []string        `json:"tags"`
 	Box2D                    []int           `json:"box_2d,omitempty"`
 	CropPhotoIndex           *int            `json:"crop_photo_index,omitempty"`
 }
@@ -68,6 +71,7 @@ func (r *RawDetectedItem) UnmarshalJSON(data []byte) error {
 	r.FallbackExistingCategory = aux.FallbackExistingCategory
 	r.Status = aux.Status
 	r.PhotoIndices = aux.PhotoIndices
+	r.Tags = aux.Tags
 	r.Box2D = aux.Box2D
 	r.CropPhotoIndex = aux.CropPhotoIndex
 
@@ -90,6 +94,7 @@ type RawVisionResult struct {
 	CoverPhotoIndex          *int              `json:"cover_photo_index,omitempty"`
 	ExteriorPhotoIndices     []int             `json:"exterior_photo_indices,omitempty"`
 	RecommendedNewCategories []string          `json:"recommended_new_categories"`
+	RecommendedNewTags       []string          `json:"recommended_new_tags"`
 	Items                    []RawDetectedItem `json:"items"`
 }
 
@@ -107,8 +112,14 @@ func BuildPrompt(req AnalyzeRequest) string {
 		if len(req.ExistingItems) > 0 {
 			lines := make([]string, 0, len(req.ExistingItems))
 			for _, it := range req.ExistingItems {
-				lines = append(lines, fmt.Sprintf("- ID: %s, Name: '%s', Qty: %d, Type: '%s', Notes: '%s'",
-					it.ID, it.Name, it.Quantity, it.EntityTypeName, it.Description))
+				tagNames := make([]string, 0, len(it.Tags))
+				for _, tag := range it.Tags {
+					if name := strings.TrimSpace(tag.Name); name != "" {
+						tagNames = append(tagNames, name)
+					}
+				}
+				lines = append(lines, fmt.Sprintf("- ID: %s, Name: '%s', Qty: %d, Type: '%s', Tags: [%s], Notes: '%s'",
+					it.ID, it.Name, it.Quantity, it.EntityTypeName, strings.Join(tagNames, ", "), it.Description))
 			}
 			existingContext = fmt.Sprintf(`
 Existing items currently recorded in this container:
@@ -162,6 +173,7 @@ EXTERIOR COVER DETECTION:
 	}
 
 	catsJoined := strings.Join(req.ExistingTypeNames, ", ")
+	tagsJoined := strings.Join(req.ExistingTagNames, ", ")
 	languageInstructions := buildLanguageInstructions(req.Language)
 	if existingContext == "" {
 		existingContext = "Suggest a concise title for the container or box describing its primary contents."
@@ -170,6 +182,7 @@ EXTERIOR COVER DETECTION:
 	return fmt.Sprintf(`You are an intelligent home inventory cataloger.
 %s
 Current available item categories in Homebox: [%s].
+Current available tags in Homebox: [%s].
 
 %s
 
@@ -177,19 +190,26 @@ INSTRUCTIONS:
 1. Identify all distinct items or groups of items visible across the interior photos.
 2. Provide accurate counts/quantities.
 3. For each item, decide its best category/type:
+   - Categories (Homebox Entity Types) are 1-to-1: each item has exactly one category.
    - If an existing category fits (e.g. Cables, Screws/hardware, Pc parts, etc.), use it.
    - If NONE of the existing categories fit well (for example: tools, food cans, pharmaceuticals, craft supplies, clothing, books), RECOMMEND a clean, concise NEW category name (e.g. "Tools", "Canned Food", "Beverages", "Stationery").
 4. Return a list of all recommended new category names in 'recommended_new_categories'.
-5. For each item, provide:
+5. For each item, assign zero or more tags:
+   - Tags are many-to-many labels and are independent of the single category. An item may have several orthogonal tags (e.g. "Audio" and "XLR").
+   - Prefer existing tag names verbatim when they fit.
+   - If a useful tag does not exist yet, include that new tag name on the item.
+6. Return a list of all recommended new tag names in 'recommended_new_tags'.
+7. For each item, provide:
    - name (concise item title)
    - quantity (integer >= 1)
    - description (useful details, size, specs)
    - category (the ideal category name: either an existing one or one of your recommended new ones)
    - fallback_existing_category (must be one from: [%s])
+   - tags (array of tag names for this item; reuse existing tag names verbatim when they fit)
    - status ("new" or "matched")
    - existing_id (if matched to an existing item, otherwise null)
    - photo_indices (array of 0-based integers matching the photos where this item appears, e.g. [0] or [1])%s
-%s`, multiPhotoNote, catsJoined, existingContext, catsJoined, cropInstructions, languageInstructions)
+%s`, multiPhotoNote, catsJoined, tagsJoined, existingContext, catsJoined, cropInstructions, languageInstructions)
 }
 
 // buildLanguageInstructions returns the prompt section that localizes
@@ -202,10 +222,11 @@ func buildLanguageInstructions(language string) string {
 	}
 	return fmt.Sprintf(`
 OUTPUT LANGUAGE: %[1]s
-- Write container_name, every item 'name', every item 'description', and every entry in recommended_new_categories in %[1]s.
+- Write container_name, every item 'name', every item 'description', every entry in recommended_new_categories, every entry in recommended_new_tags, and every newly recommended tag name in %[1]s.
 - Keep all JSON keys and the 'status' values ("new" / "matched") exactly as specified; never translate them.
 - Keep 'existing_id' and 'fallback_existing_category' exactly as given (verbatim, untranslated) so they can be matched.
 - If an existing category already fits an item, use that existing category name verbatim for 'category'; only newly recommended category names are written in %[1]s.
+- If an existing tag already fits an item, use that existing tag name verbatim in 'tags'; only newly recommended tag names are written in %[1]s.
 - Keep proper nouns, brand names, model numbers and measurements as they appear on the item.
 `, language)
 }
@@ -234,6 +255,17 @@ func ParseCleanJSON(rawText string) (*RawVisionResult, error) {
 	}
 	if res.Items == nil {
 		res.Items = []RawDetectedItem{}
+	}
+	if res.RecommendedNewCategories == nil {
+		res.RecommendedNewCategories = []string{}
+	}
+	if res.RecommendedNewTags == nil {
+		res.RecommendedNewTags = []string{}
+	}
+	for i := range res.Items {
+		if res.Items[i].Tags == nil {
+			res.Items[i].Tags = []string{}
+		}
 	}
 	return &res, nil
 }
