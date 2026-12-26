@@ -87,6 +87,7 @@ IMPORTANT: Respond ONLY with a valid JSON object matching this exact structure (
 {
   "container_name": "Suggested Box Name",%s
   "recommended_new_categories": ["NewCat1"],
+  "recommended_new_tags": ["NewTag1"],
   "items": [
     {
       "name": "Item Name",
@@ -94,6 +95,7 @@ IMPORTANT: Respond ONLY with a valid JSON object matching this exact structure (
       "description": "Details",
       "category": "CategoryName",
       "fallback_existing_category": "ExistingCategoryName",
+      "tags": ["Tag1", "Tag2"],
       "status": "new",
       "existing_id": null,
       "photo_indices": [0]%s

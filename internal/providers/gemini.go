@@ -144,6 +144,11 @@ func geminiResponseSchema(isolateItems bool) map[string]any {
 			"items":       map[string]any{"type": "INTEGER"},
 			"description": "0-based indices of the photos where this item appears",
 		},
+		"tags": map[string]any{
+			"type":        "ARRAY",
+			"items":       map[string]any{"type": "STRING"},
+			"description": "Zero or more tag names for this item; reuse existing Homebox tag names verbatim when they fit",
+		},
 	}
 	if isolateItems {
 		itemProps["crop_photo_index"] = map[string]any{
@@ -180,6 +185,11 @@ func geminiResponseSchema(isolateItems bool) map[string]any {
 				"type":        "ARRAY",
 				"items":       map[string]any{"type": "STRING"},
 				"description": "Any new category names recommended that do not exist yet in Homebox",
+			},
+			"recommended_new_tags": map[string]any{
+				"type":        "ARRAY",
+				"items":       map[string]any{"type": "STRING"},
+				"description": "Any new tag names recommended that do not exist yet in Homebox",
 			},
 			"items": map[string]any{
 				"type": "ARRAY",

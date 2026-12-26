@@ -22,8 +22,9 @@ func TestBuildPromptModesAndMultiAngle(t *testing.T) {
 			{Filename: "angle2.jpg", Bytes: []byte("img2")},
 		},
 		ExistingTypeNames: []string{"Cables", "Tools"},
+		ExistingTagNames:  []string{"Audio", "XLR"},
 		ExistingItems: []homebox.ContainerItem{
-			{ID: "id-1", Name: "HDMI Cable", Quantity: 2, EntityTypeName: "Cables"},
+			{ID: "id-1", Name: "HDMI Cable", Quantity: 2, EntityTypeName: "Cables", Tags: []homebox.Tag{{ID: "tag-av", Name: "AV"}}},
 		},
 	}
 	prompt := BuildPrompt(req)
@@ -32,6 +33,15 @@ func TestBuildPromptModesAndMultiAngle(t *testing.T) {
 	}
 	if !strings.Contains(prompt, "HDMI Cable") {
 		t.Errorf("expected existing item HDMI Cable in prompt")
+	}
+	if !strings.Contains(prompt, "Current available tags in Homebox: [Audio, XLR]") {
+		t.Errorf("expected existing Homebox tags in prompt")
+	}
+	if !strings.Contains(prompt, "Tags: [AV]") {
+		t.Errorf("expected existing item tags in update-mode prompt")
+	}
+	if !strings.Contains(prompt, "recommended_new_tags") {
+		t.Errorf("expected recommended_new_tags instructions in prompt")
 	}
 	if !strings.Contains(prompt, "SAME container/box/shelf from DIFFERENT ANGLES") {
 		t.Errorf("expected multi-angle deduplication note in prompt")
@@ -63,7 +73,7 @@ func TestBuildPromptModesAndMultiAngle(t *testing.T) {
 }
 
 func TestParseCleanJSONHandlesCodeFencesAndPreamble(t *testing.T) {
-	rawWithFence := "Sure! Here is the JSON:\n```json\n{\n  \"container_name\": \"Tool Box\",\n  \"recommended_new_categories\": [\"Hand Tools\"],\n  \"items\": [{\"name\": \"Wrench\", \"quantity\": 1, \"description\": \"10mm\", \"category\": \"Hand Tools\", \"fallback_existing_category\": \"Misc\", \"existing_id\": 42}]\n}\n```"
+	rawWithFence := "Sure! Here is the JSON:\n```json\n{\n  \"container_name\": \"Tool Box\",\n  \"recommended_new_categories\": [\"Hand Tools\"],\n  \"recommended_new_tags\": [\"Workshop\"],\n  \"items\": [{\"name\": \"Wrench\", \"quantity\": 1, \"description\": \"10mm\", \"category\": \"Hand Tools\", \"fallback_existing_category\": \"Misc\", \"tags\": [\"Workshop\", \"Metric\"], \"existing_id\": 42}]\n}\n```"
 	res, err := ParseCleanJSON(rawWithFence)
 	if err != nil {
 		t.Fatalf("ParseCleanJSON failed: %v", err)
@@ -73,6 +83,12 @@ func TestParseCleanJSONHandlesCodeFencesAndPreamble(t *testing.T) {
 	}
 	if res.Items[0].ExistingID == nil || *res.Items[0].ExistingID != "42" {
 		t.Errorf("expected numeric existing_id 42 to parse as string '42', got %+v", res.Items[0].ExistingID)
+	}
+	if len(res.RecommendedNewTags) != 1 || res.RecommendedNewTags[0] != "Workshop" {
+		t.Errorf("expected recommended_new_tags to parse, got %v", res.RecommendedNewTags)
+	}
+	if len(res.Items[0].Tags) != 2 || res.Items[0].Tags[0] != "Workshop" || res.Items[0].Tags[1] != "Metric" {
+		t.Errorf("expected item tags to parse, got %v", res.Items[0].Tags)
 	}
 }
 
@@ -196,6 +212,12 @@ func TestGeminiProviderAnalyzeWithItemCrops(t *testing.T) {
 		if _, ok := itemProps["crop_photo_index"]; !ok {
 			t.Errorf("expected crop_photo_index in Gemini item schema when IsolateItemPhotos is true")
 		}
+		if _, ok := itemProps["tags"]; !ok {
+			t.Errorf("expected tags in Gemini item schema")
+		}
+		if _, ok := props["recommended_new_tags"]; !ok {
+			t.Errorf("expected recommended_new_tags in Gemini responseSchema")
+		}
 
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"candidates": []map[string]any{
@@ -309,7 +331,7 @@ func TestBuildPromptLanguageInstructions(t *testing.T) {
 			t.Errorf("mode %s: expected language header in prompt", mode)
 		}
 		for _, want := range []string{
-			"container_name", "recommended_new_categories",
+			"container_name", "recommended_new_categories", "recommended_new_tags",
 			"Keep all JSON keys", "existing_id", "fallback_existing_category", "verbatim",
 		} {
 			if !strings.Contains(p, want) {

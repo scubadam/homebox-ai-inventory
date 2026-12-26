@@ -438,17 +438,18 @@ func (s *Server) handleContainerItems(w http.ResponseWriter, r *http.Request) {
 
 // ProcessedItem is the normalized item structure returned by /api/analyze to the PWA UI.
 type ProcessedItem struct {
-	Name         string        `json:"name"`
-	Quantity     int           `json:"quantity"`
-	Description  string        `json:"description"`
-	CategoryName string        `json:"categoryName"`
-	EntityTypeID string        `json:"entityTypeId"`
-	Status       string        `json:"status"`
-	ExistingID   *string       `json:"existingId"`
-	PhotoIndices []int         `json:"photo_indices,omitempty"`
-	CropID       string        `json:"crop_id,omitempty"`
-	CropURL      string        `json:"crop_url,omitempty"`
-	Tags         []homebox.Tag `json:"tags,omitempty"`
+	Name          string        `json:"name"`
+	Quantity      int           `json:"quantity"`
+	Description   string        `json:"description"`
+	CategoryName  string        `json:"categoryName"`
+	EntityTypeID  string        `json:"entityTypeId"`
+	Status        string        `json:"status"`
+	ExistingID    *string       `json:"existingId"`
+	PhotoIndices  []int         `json:"photo_indices,omitempty"`
+	CropID        string        `json:"crop_id,omitempty"`
+	CropURL       string        `json:"crop_url,omitempty"`
+	Tags          []homebox.Tag `json:"tags,omitempty"`
+	SuggestedTags []string      `json:"suggestedTags,omitempty"`
 }
 
 func (s *Server) handleAnalyze(w http.ResponseWriter, r *http.Request) {
@@ -547,6 +548,18 @@ func (s *Server) handleAnalyze(w http.ResponseWriter, r *http.Request) {
 		typeNameToID[strings.ToLower(strings.TrimSpace(t.Name))] = t.ID
 	}
 
+	existingTags, err := s.hb.FetchTags(ctx)
+	if err != nil {
+		log.Printf("warning: could not load Homebox tags: %v", err)
+		existingTags = []homebox.Tag{}
+	}
+	existingTagNames := make([]string, 0, len(existingTags))
+	tagByName := make(map[string]homebox.Tag, len(existingTags))
+	for _, tag := range existingTags {
+		existingTagNames = append(existingTagNames, tag.Name)
+		tagByName[normalizeLabel(tag.Name)] = tag
+	}
+
 	var existingItemsList []homebox.ContainerItem
 	if mode == "update" && containerID != "" {
 		if details, err := s.hb.GetContainerDetails(ctx, containerID); err == nil {
@@ -560,6 +573,7 @@ func (s *Server) handleAnalyze(w http.ResponseWriter, r *http.Request) {
 		Mode:              mode,
 		Images:            optImages,
 		ExistingTypeNames: existingTypeNames,
+		ExistingTagNames:  existingTagNames,
 		ExistingItems:     existingItemsList,
 		IsolateItemPhotos: isolateItems,
 		Language:          language,
@@ -653,22 +667,24 @@ func (s *Server) handleAnalyze(w http.ResponseWriter, r *http.Request) {
 		var itemTags []homebox.Tag
 		if exID != nil {
 			if ex, ok := existingByID[*exID]; ok {
-				itemTags = ex.Tags
+				itemTags = append([]homebox.Tag{}, ex.Tags...)
 			}
 		}
+		itemTags, suggestedTags := applySuggestedTags(itemTags, item.Tags, tagByName)
 
 		processedItems = append(processedItems, ProcessedItem{
-			Name:         name,
-			Quantity:     qty,
-			Description:  item.Description,
-			CategoryName: catName,
-			EntityTypeID: entityTypeID,
-			Status:       status,
-			ExistingID:   exID,
-			PhotoIndices: validPIndices,
-			CropID:       cropID,
-			CropURL:      cropURL,
-			Tags:         itemTags,
+			Name:          name,
+			Quantity:      qty,
+			Description:   item.Description,
+			CategoryName:  catName,
+			EntityTypeID:  entityTypeID,
+			Status:        status,
+			ExistingID:    exID,
+			PhotoIndices:  validPIndices,
+			CropID:        cropID,
+			CropURL:       cropURL,
+			Tags:          itemTags,
+			SuggestedTags: suggestedTags,
 		})
 	}
 
@@ -726,6 +742,7 @@ func (s *Server) handleAnalyze(w http.ResponseWriter, r *http.Request) {
 		"cover_photo_index":      coverPhotoIndex,
 		"exterior_photo_indices": exteriorIndices,
 		"recommended_categories": recCats,
+		"recommended_tags":       collectRecommendedTags(parsed, tagByName),
 		"items":                  processedItems,
 		"missing_items":          missingItems,
 		"photo_count":            len(optImages),
@@ -1082,4 +1099,77 @@ func (s *Server) deleteSession(id string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	delete(s.sessions, id)
+}
+
+func normalizeLabel(name string) string {
+	return strings.ToLower(strings.TrimSpace(name))
+}
+
+func tagAlreadyPresent(tags []homebox.Tag, candidate homebox.Tag) bool {
+	wantID := strings.TrimSpace(candidate.ID)
+	wantName := normalizeLabel(candidate.Name)
+	for _, tag := range tags {
+		if wantID != "" && tag.ID == wantID {
+			return true
+		}
+		if wantName != "" && normalizeLabel(tag.Name) == wantName {
+			return true
+		}
+	}
+	return false
+}
+
+// applySuggestedTags auto-applies AI tag names that already exist in Homebox and
+// returns genuinely new names as suggestions. Existing item tags are preserved.
+func applySuggestedTags(existing []homebox.Tag, suggested []string, tagByName map[string]homebox.Tag) ([]homebox.Tag, []string) {
+	itemTags := append([]homebox.Tag{}, existing...)
+	newNames := []string{}
+	seenNew := make(map[string]bool)
+	for _, raw := range suggested {
+		name := strings.TrimSpace(raw)
+		key := normalizeLabel(name)
+		if key == "" {
+			continue
+		}
+		if tag, ok := tagByName[key]; ok {
+			if !tagAlreadyPresent(itemTags, tag) {
+				itemTags = append(itemTags, tag)
+			}
+			continue
+		}
+		if !seenNew[key] {
+			newNames = append(newNames, name)
+			seenNew[key] = true
+		}
+	}
+	return itemTags, newNames
+}
+
+func collectRecommendedTags(parsed *providers.RawVisionResult, tagByName map[string]homebox.Tag) []string {
+	recTags := []string{}
+	seen := make(map[string]bool)
+	add := func(raw string) {
+		name := strings.TrimSpace(raw)
+		key := normalizeLabel(name)
+		if key == "" || seen[key] {
+			return
+		}
+		if _, exists := tagByName[key]; exists {
+			return
+		}
+		recTags = append(recTags, name)
+		seen[key] = true
+	}
+	if parsed == nil {
+		return recTags
+	}
+	for _, name := range parsed.RecommendedNewTags {
+		add(name)
+	}
+	for _, item := range parsed.Items {
+		for _, name := range item.Tags {
+			add(name)
+		}
+	}
+	return recTags
 }
