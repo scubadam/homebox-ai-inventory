@@ -34,7 +34,7 @@ Turn a photo of any drawer, tote, or shelf into a fully cataloged Homebox contai
   * **`[ 🔄 Re-Inventory (Audit) ]`**: Reconciles photos against existing database items. Flags `matched` items with updated counts and `missing` items with interactive **`[ Keep ]` / `[ ✕ Delete ]`** toggles.
   * **`[ ➕ Add Items ]`**: Add items into an existing box with photos attached directly to the individual item entities (with multi-photo attribution chips).
 * **🔄 Multi-Angle Synthesis & Deduplication**: Capture dense bins or drawers from different angles and depths; vision models deduplicate items so each physical item is counted only once.
-* **🏷️ 1-Tap Category Creation**: Suggests new categories if detected items don't fit existing Homebox entity types, allowing 1-tap registration into Homebox (`POST /api/v1/entity-types`).
+* **🏷️ Smart Categories & Tags**: Auto-applies existing Homebox categories and tags during AI analysis, suggests new entity types (`POST /api/v1/entity-types`) and tags (`POST /api/v1/tags`) in 1 tap, and includes a per-item `+ Tag` picker.
 * **⭐ Cover Photo Management**: View existing photos, delete outdated images, and designate any photo as the Primary Cover in Homebox.
 
 ---

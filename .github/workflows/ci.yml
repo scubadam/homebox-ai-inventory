@@ -47,7 +47,7 @@ jobs:
       - name: Run Live Homebox E2E Integration Tests
         env:
           TEST_HOMEBOX_URL: http://localhost:7745
-        run: go test -tags=integration -v -run "TestLiveHomeboxE2E|TestServerE2EAgainstLiveHomebox" ./tests/integration/...
+        run: go test -tags=integration -v -run "TestLiveHomebox|AgainstLiveHomebox" ./tests/integration/...
 
       - name: Verify Multi-Arch Static Binary Compiles (amd64 + arm64)
         run: |

@@ -1642,22 +1642,8 @@
       return tag;
     }
 
-    function renderTagPicker(row, query = '') {
-      const picker = row.querySelector('.item-tag-picker');
-      if (!picker) return;
-      picker.classList.remove('hidden');
-      picker.innerHTML = '';
-
-      const input = document.createElement('input');
-      input.type = 'text';
-      input.className = 'item-tag-input w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-violet-500';
-      input.placeholder = t('step3.tag_search_placeholder');
-      input.value = query;
-      input.oninput = () => renderTagPicker(row, input.value);
-      picker.appendChild(input);
-
-      const options = document.createElement('div');
-      options.className = 'flex flex-wrap gap-1.5';
+    function renderTagPickerOptions(row, options, query = '') {
+      options.innerHTML = '';
       const available = filterAvailableTags(appState.tags, getRowTags(row), query);
       available.forEach(tag => {
         const opt = document.createElement('button');
@@ -1693,9 +1679,59 @@
         empty.innerText = t('step3.no_matching_tags');
         options.appendChild(empty);
       }
-      picker.appendChild(options);
-      input.focus();
-      input.setSelectionRange(input.value.length, input.value.length);
+    }
+
+    function renderTagPicker(row, query = '') {
+      const picker = row.querySelector('.item-tag-picker');
+      if (!picker) return;
+      picker.classList.remove('hidden');
+
+      let input = picker.querySelector('.item-tag-input');
+      let options = picker.querySelector('.item-tag-options');
+      if (!input || !options) {
+        picker.innerHTML = '';
+        input = document.createElement('input');
+        input.type = 'text';
+        input.className = 'item-tag-input w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-violet-500';
+        input.placeholder = t('step3.tag_search_placeholder');
+        options = document.createElement('div');
+        options.className = 'item-tag-options flex flex-wrap gap-1.5';
+        input.oninput = () => renderTagPickerOptions(row, options, input.value);
+        input.onkeydown = async (e) => {
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            closeAllTagPickers();
+          } else if (e.key === 'Enter') {
+            e.preventDefault();
+            const typed = (input.value || '').trim();
+            if (!typed) return;
+            const exactAvail = filterAvailableTags(appState.tags, getRowTags(row), '').find(
+              tag => normalizeTagName(tag.name) === normalizeTagName(typed)
+            );
+            if (exactAvail) {
+              addTagToRow(row, exactAvail);
+              closeAllTagPickers();
+            } else if (!findTagByName(getRowTags(row), typed)) {
+              try {
+                const tag = await ensureTagByName(typed);
+                addTagToRow(row, tag);
+                closeAllTagPickers();
+              } catch (err) {
+                alert(err.message);
+              }
+            }
+          }
+        };
+        picker.appendChild(input);
+        picker.appendChild(options);
+      }
+      if (input.value !== query) {
+        input.value = query;
+      }
+      renderTagPickerOptions(row, options, input.value);
+      if (document.activeElement !== input) {
+        input.focus();
+      }
     }
 
     async function toggleTagPicker(row) {
@@ -1709,7 +1745,7 @@
       try {
         await refreshTagsFromServer();
       } catch (err) {
-        alert(err.message);
+        console.warn('Could not refresh tags from server, using cached tags:', err);
       }
       renderTagPicker(row, '');
     }
