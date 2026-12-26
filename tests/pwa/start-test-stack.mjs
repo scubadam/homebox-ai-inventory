@@ -102,6 +102,13 @@ const hbServer = http.createServer(async (req, res) => {
     state = makeInitialState();
     return sendJSON(res, 200, { ok: true });
   }
+  if (url.pathname === '/__test/seed-tags' && req.method === 'POST') {
+    const body = JSON.parse((await readBody(req)).toString() || '{}');
+    const names = Array.isArray(body.names) ? body.names : [];
+    state.tags = names.map((name, idx) => ({ id: `tag-seed-${idx + 1}`, name }));
+    state.nextTagSeq = state.tags.length + 1;
+    return sendJSON(res, 200, { ok: true, tags: state.tags });
+  }
   if (url.pathname === '/__test/seed-many-locations' && req.method === 'POST') {
     const children = [];
     for (let i = 1; i <= 700; i++) {

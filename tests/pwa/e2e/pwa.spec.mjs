@@ -253,6 +253,55 @@ test('Suggested category can be added as a tag and saved on the item', async ({ 
   expect(taggedItem.tagIds).toEqual([afterCommit.tags.find((tag) => tag.name === 'Hand Tools').id]);
 });
 
+test('Existing Homebox tags auto-apply on scan and skip the new-tag banner', async ({ page, request }) => {
+  const seedRes = await request.post(`${MOCK_HB_URL}/__test/seed-tags`, {
+    data: { names: ['Hand Tools'] },
+  });
+  expect(seedRes.ok()).toBeTruthy();
+
+  await page.goto('/');
+  await page.setInputFiles('#galleryInput', {
+    name: 'drawer.jpg',
+    mimeType: 'image/jpeg',
+    buffer: TINY_JPEG,
+  });
+  await page.click('#btnScan');
+  await expect(page.locator('#itemsList .item-tags')).toContainText('Hand Tools');
+  await expect(page.locator('#recommendedTagsBanner')).toBeHidden();
+
+  await page.click('#btnCommit');
+  await expect(page.locator('#successCard')).toBeVisible();
+
+  const afterCommit = await getMockState(request);
+  const taggedItem = afterCommit.createdEntities.find((e) => e.name === 'Phillips Screwdriver');
+  expect(taggedItem.tagIds).toEqual(['tag-seed-1']);
+});
+
+test('Per-item tag picker can create a custom tag and save it', async ({ page, request }) => {
+  await page.goto('/');
+  await page.setInputFiles('#galleryInput', {
+    name: 'drawer.jpg',
+    mimeType: 'image/jpeg',
+    buffer: TINY_JPEG,
+  });
+  await page.click('#btnScan');
+  await expect(page.locator('#itemsList .item-add-tag')).toBeVisible();
+
+  await page.click('#itemsList .item-add-tag');
+  await expect(page.locator('#itemsList .item-tag-input')).toBeVisible();
+  await page.fill('#itemsList .item-tag-input', 'Drawer');
+  await page.click('#itemsList .item-tag-picker button:has-text("Create tag")');
+  await expect(page.locator('#itemsList .item-tags')).toContainText('Drawer');
+
+  await page.click('#btnCommit');
+  await expect(page.locator('#successCard')).toBeVisible();
+
+  const afterCommit = await getMockState(request);
+  const taggedItem = afterCommit.createdEntities.find((e) => e.name === 'Phillips Screwdriver');
+  expect(afterCommit.tags.some((tag) => tag.name === 'Drawer')).toBeTruthy();
+  expect(taggedItem.tagIds).toContain(afterCommit.tags.find((tag) => tag.name === 'Drawer').id);
+});
+
 test('Full flow: upload photo, scan with German AI language, review, and commit to Homebox', async ({
   page,
   request,
