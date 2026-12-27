@@ -1,7 +1,9 @@
-const CACHE_NAME = 'homebox-ai-shell-v7';
+const CACHE_NAME = 'homebox-ai-shell-v8';
 const SHELL_ASSETS = [
   '/',
   '/manifest.json',
+  '/icons/favicon-32.png',
+  '/icons/icon-192.png',
   '/helpers.js',
   '/i18n.js',
   '/i18n/en.json',

@@ -64,6 +64,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /i18n.js", s.handleI18nJS)
 	mux.HandleFunc("GET /i18n/{locale}", s.handleI18nLocale)
 	mux.HandleFunc("GET /html5-qrcode.min.js", s.handleQRCodeLib)
+	mux.HandleFunc("GET /icons/{name}", s.handleIcon)
+	mux.HandleFunc("GET /favicon.ico", s.handleFavicon)
+	mux.HandleFunc("GET /apple-touch-icon.png", s.handleAppleTouchIcon)
 
 	// Health & status routes
 	mux.HandleFunc("GET /api/health", s.handleHealth)
@@ -231,6 +234,43 @@ func (s *Server) handleQRCodeLib(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Cache-Control", "public, max-age=86400")
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(data)
+}
+
+var allowedIcons = map[string]string{
+	"favicon-32.png":        "static/icons/favicon-32.png",
+	"apple-touch-icon.png":  "static/icons/apple-touch-icon.png",
+	"icon-192.png":          "static/icons/icon-192.png",
+	"icon-512.png":          "static/icons/icon-512.png",
+	"icon-maskable-512.png": "static/icons/icon-maskable-512.png",
+}
+
+func (s *Server) serveEmbeddedPNG(w http.ResponseWriter, assetPath string) {
+	data, err := fs.ReadFile(web.StaticFS, assetPath)
+	if err != nil {
+		writeError(w, http.StatusNotFound, "Icon not found")
+		return
+	}
+	w.Header().Set("Content-Type", "image/png")
+	w.Header().Set("Cache-Control", "public, max-age=86400")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(data)
+}
+
+func (s *Server) handleIcon(w http.ResponseWriter, r *http.Request) {
+	assetPath, ok := allowedIcons[r.PathValue("name")]
+	if !ok {
+		writeError(w, http.StatusNotFound, "Icon not found")
+		return
+	}
+	s.serveEmbeddedPNG(w, assetPath)
+}
+
+func (s *Server) handleFavicon(w http.ResponseWriter, _ *http.Request) {
+	s.serveEmbeddedPNG(w, "static/icons/favicon-32.png")
+}
+
+func (s *Server) handleAppleTouchIcon(w http.ResponseWriter, _ *http.Request) {
+	s.serveEmbeddedPNG(w, "static/icons/apple-touch-icon.png")
 }
 
 func (s *Server) handleHealth(w http.ResponseWriter, _ *http.Request) {

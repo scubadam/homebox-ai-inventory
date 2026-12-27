@@ -17,6 +17,11 @@ func TestEmbeddedStaticAssets(t *testing.T) {
 		"static/helpers.js",
 		"static/i18n.js",
 		"static/i18n/en.json",
+		"static/icons/favicon-32.png",
+		"static/icons/apple-touch-icon.png",
+		"static/icons/icon-192.png",
+		"static/icons/icon-512.png",
+		"static/icons/icon-maskable-512.png",
 	}
 
 	for _, path := range required {
